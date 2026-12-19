@@ -1,0 +1,50 @@
+[project]
+name = "testmate"
+version = "0.1.0"
+description = "Enterprise multi-agent test automation suite orchestrated with LangGraph"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "langgraph>=0.2.0",
+    "langsmith>=0.10.15",
+    "pydantic>=2.7.0",
+    "python-dotenv>=1.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+testmate-run = "manager.cli:main"
+testmate-timeline = "runlog.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "_build_backend"
+backend-path = ["."]
+
+[tool.uv]
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "_build_backend.py" },
+    { file = "manager/**/*.py" },
+    { file = "models/**/*.py" },
+    { file = "runlog/**/*.py" },
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["manager", "models", "runlog"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
