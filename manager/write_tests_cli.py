@@ -1,4 +1,4 @@
-"""CLI command to run the Stage 2 test_writer step by hand on a real git diff."""
+"""Thin CLI running only the write_tests node through the unified LangGraph workflow."""
 
 from __future__ import annotations
 
@@ -11,62 +11,40 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from manager.test_writer_eval import format_scorecard
-from manager.test_writer_step import run_write_tests_step
+from agents.test_writer import TestWriterAgentOutput
+from manager.agent_steps import AgentRuntime
+from manager.test_writer_eval import evaluate_test_writer_output, format_scorecard
 from manager.tracing import format_tracing_status, get_tracing_config
+from manager.workflow import run_workflow
+from models.contracts import RunRequest
 from models.runlog import RunStatus
 from runlog.store import SqliteRunLogStore
 from runlog.timeline import format_timeline
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Create the argument parser for running the standalone test_writer step."""
+    """Create the argument parser for running the write_tests node via LangGraph."""
     parser = argparse.ArgumentParser(
         prog="testmate-write-tests",
-        description="Run Testmate's test_writer specialist on a git diff and notes folder.",
+        description="Run the test_writer specialist through the LangGraph workflow and stop.",
     )
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument(
-        "--diff-file",
-        default=None,
-        help="Path to a git diff file.",
-    )
+    source.add_argument("--diff-file", default=None, help="Path to a git diff file.")
     source.add_argument(
         "--git-range",
         default=None,
-        help="Git revision range to read via read-only `git diff` (e.g. HEAD~1..HEAD).",
+        help="Git revision range read via `git diff` (e.g. HEAD~1..HEAD).",
     )
-    parser.add_argument(
-        "--repo-ref",
-        default="HEAD",
-        help="Label stored in the run log for this change (default: HEAD).",
-    )
-    parser.add_argument(
-        "--notes-dir",
-        default="notes",
-        help="Folder containing Markdown memory notes (default: notes).",
-    )
-    parser.add_argument(
-        "--out-dir",
-        default=None,
-        help="Directory where generated .py test files are written.",
-    )
-    parser.add_argument(
-        "--db",
-        default=None,
-        help="Optional path to SQLite runlog database (overrides TESTMATE_DB_PATH).",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        dest="as_json",
-        help="Print the WriteTestsStepResult as JSON.",
-    )
+    parser.add_argument("--repo-ref", default="HEAD", help="Label stored in the run log.")
+    parser.add_argument("--notes-dir", default="notes", help="Markdown memory notes folder.")
+    parser.add_argument("--out-dir", default=None, help="Output directory for generated .py files.")
+    parser.add_argument("--db", default=None, help="SQLite runlog path (overrides env).")
+    parser.add_argument("--json", action="store_true", dest="as_json", help="Print result JSON.")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Execute the standalone test_writer step and display its runlog timeline."""
+    """Execute write_tests inside LangGraph, print its timeline and quality scorecard."""
     load_dotenv()
     level_name = os.getenv("TESTMATE_LOG_LEVEL", "WARNING").upper()
     logging.basicConfig(
@@ -91,18 +69,22 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         diff_text = proc.stdout
 
-    store = SqliteRunLogStore(db_path=args.db)
-    try:
-        result = run_write_tests_step(
-            diff_text=diff_text,
-            repo_ref=args.repo_ref,
-            notes_dir=args.notes_dir,
-            output_dir=args.out_dir,
-            store=store,
-        )
-    except (FileNotFoundError, ValueError) as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+    if not diff_text.strip():
+        print("Error: diff_text is empty; provide a non-empty git diff.", file=sys.stderr)
         return 1
+
+    store = SqliteRunLogStore(db_path=args.db)
+    runtime = AgentRuntime(
+        generated_dir=Path(args.out_dir) if args.out_dir else None,
+        notes_dir=Path(args.notes_dir),
+    )
+    result = run_workflow(
+        RunRequest(repo_ref=args.repo_ref, diff_text=diff_text, trigger="manual-write-tests"),
+        mode="live",
+        store=store,
+        runtime=runtime,
+        stop_after="write_tests",
+    )
 
     if args.as_json:
         print(result.model_dump_json(indent=2))
@@ -111,13 +93,14 @@ def main(argv: list[str] | None = None) -> int:
     detail = store.get_run(result.run_id)
     if detail is not None:
         print(format_timeline(detail))
-    if result.written_files:
+        if detail.steps and detail.steps[0].output_data is not None:
+            validated = TestWriterAgentOutput.model_validate(detail.steps[0].output_data)
+            print()
+            print(format_scorecard(evaluate_test_writer_output(validated, diff_text=diff_text)))
+    if runtime.written_files:
         print("\nGenerated files (not executed — Jenkins runs tests):")
-        for path in result.written_files:
+        for path in runtime.written_files:
             print(f"  - {path}")
-    if result.scorecard is not None:
-        print()
-        print(format_scorecard(result.scorecard))
     print(f"Tracing  : {format_tracing_status(get_tracing_config(load_env=False))}")
     db_flag = f" --db {args.db}" if args.db else ""
     print(f"\nInspect anytime: testmate-timeline {result.run_id}{db_flag}")

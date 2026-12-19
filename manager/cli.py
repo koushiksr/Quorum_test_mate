@@ -1,4 +1,4 @@
-"""CLI entrypoint to trigger a Testmate workflow run or inspect its graph."""
+"""CLI entrypoint to trigger the unified Testmate LangGraph workflow."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from manager.agent_steps import AgentRuntime
 from manager.tracing import format_tracing_status, get_tracing_config
-from manager.workflow import PIPELINE_STEPS, get_workflow_mermaid, run_workflow
+from manager.workflow import PIPELINE_STEPS, WorkflowState, get_workflow_mermaid, run_workflow
 from models.contracts import FaultInjection, RunRequest
 from models.runlog import RunStatus, StepRecord
 from runlog.store import SqliteRunLogStore
@@ -18,10 +19,16 @@ from runlog.timeline import format_timeline
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Create the argument parser for running the Testmate workflow."""
+    """Create the argument parser for running the Testmate LangGraph workflow."""
     parser = argparse.ArgumentParser(
         prog="testmate-run",
-        description="Run the Testmate LangGraph workflow and log all steps.",
+        description="Run the unified Testmate LangGraph workflow and log every step and loop.",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=("placeholder", "live"),
+        default="placeholder",
+        help="Use deterministic placeholder steps or live specialist LLM agents.",
     )
     parser.add_argument(
         "--repo-ref",
@@ -34,16 +41,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional path to a git diff file to include in the run request.",
     )
     parser.add_argument(
+        "--notes-dir",
+        default="notes",
+        help="Folder containing Markdown memory notes (default: notes).",
+    )
+    parser.add_argument(
         "--fail-step",
         choices=PIPELINE_STEPS,
         default=None,
-        help="Inject a purposeful failure on the named step to verify timeline reporting.",
+        help="Inject a purposeful failure or review rejection on the named step.",
     )
     parser.add_argument(
         "--fail-mode",
-        choices=("schema", "runtime", "handoff"),
+        choices=("schema", "runtime", "handoff", "reject"),
         default="schema",
-        help="Failure mode when --fail-step is set (default: schema).",
+        help="Failure mode when --fail-step is set (default: schema; reject exercises fix loops).",
+    )
+    parser.add_argument(
+        "--require-approval",
+        action="store_true",
+        help="Pause for human y/N approval after review_tests approves before Jenkins runs.",
     )
     parser.add_argument(
         "--db",
@@ -58,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--show-graph",
         action="store_true",
-        help="Print the compiled LangGraph workflow as a Mermaid diagram and exit.",
+        help="Print the compiled LangGraph workflow (including fix loop) as Mermaid and exit.",
     )
     parser.add_argument(
         "--verbose",
@@ -70,7 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Execute one Testmate workflow run and display its recorded timeline."""
+    """Execute one Testmate LangGraph run and display its recorded timeline."""
     load_dotenv()
     level_name = os.getenv("TESTMATE_LOG_LEVEL", "WARNING").upper()
     logging.basicConfig(
@@ -95,12 +112,16 @@ def main(argv: list[str] | None = None) -> int:
         else None
     )
     store = SqliteRunLogStore(db_path=args.db)
-    on_step = _print_live_step if args.watch else None
+    runtime = AgentRuntime(notes_dir=Path(args.notes_dir))
+    approval_cb = _prompt_human_approval if args.require_approval else None
     result = run_workflow(
         RunRequest(repo_ref=args.repo_ref, diff_text=diff_text),
+        mode=args.mode,
         store=store,
         fault=fault,
-        on_step=on_step,
+        runtime=runtime,
+        approval_callback=approval_cb,
+        on_step=_print_live_step if args.watch else None,
     )
     if args.watch:
         print()
@@ -109,6 +130,14 @@ def main(argv: list[str] | None = None) -> int:
     detail = store.get_run(result.run_id)
     if detail is not None:
         print(format_timeline(detail, verbose=args.verbose))
+        if runtime.written_files:
+            print("\nGenerated files (not executed — Jenkins runs tests):")
+            for path in runtime.written_files:
+                print(f"  - {path}")
+        if runtime.report_path:
+            print(f"\nReport   : {runtime.report_path}")
+        if runtime.drilldown_path:
+            print(f"Drilldown: {runtime.drilldown_path}")
         print(f"Tracing  : {trace_status}")
         print()
     db_flag = f" --db {args.db}" if args.db else ""
@@ -117,12 +146,18 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _print_live_step(step: StepRecord) -> None:
-    total = len(PIPELINE_STEPS)
     status = step.status.value.upper()
     print(
-        f"[{step.step_order}/{total}] {step.step_name:<18} -> "
+        f"[#{step.step_order}] {step.step_name:<18} -> "
         f"{status} ({step.duration_ms:.2f} ms)"
     )
+
+
+def _prompt_human_approval(state: WorkflowState) -> bool:
+    reply = input(
+        f"review_tests approved files for run {state['run_id']}. Proceed to Jenkins? [y/N]: "
+    ).strip().lower()
+    return reply in {"y", "yes"}
 
 
 if __name__ == "__main__":

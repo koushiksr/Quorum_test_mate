@@ -26,7 +26,7 @@ Hard rules:
 
 USER_PROMPT_TEMPLATE = """Run ID: {run_id}
 Repo Ref: {repo_ref}
-Review Loop: {loop_number} of 2
+Review Loop: {loop_number} of 3 (initial review + up to 2 fix loops)
 
 === NOTES ===
 {notes_block}
@@ -71,7 +71,7 @@ class TestReviewerAgentInput(BaseModel):
     generated_files: list[GeneratedTestFile] = Field(min_length=1)
     plan_summary: str = Field(min_length=1)
     notes: dict[str, str] = Field(default_factory=dict)
-    loop_number: int = Field(default=1, ge=1, le=2)
+    loop_number: int = Field(default=1, ge=1, le=3)
     handoff: HandoffNote
 
 

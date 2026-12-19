@@ -126,7 +126,7 @@ def test_all_four_specialist_contracts_validate_and_forbid_extra_fields() -> Non
     assert "Testmate Report" in report_out.html_report
 
     with pytest.raises(ValidationError):
-        TestReviewerAgentInput.model_validate({**reviewer_in.model_dump(), "loop_number": 3})
+        TestReviewerAgentInput.model_validate({**reviewer_in.model_dump(), "loop_number": 4})
 
     with pytest.raises(ValidationError):
         FailureAnalystAgentOutput.model_validate({**analyst_out.model_dump(), "extra": "nope"})

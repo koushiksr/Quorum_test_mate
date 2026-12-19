@@ -139,6 +139,34 @@ def test_cli_show_graph_and_watch_output(
     watch_code = manager_main(["--repo-ref", "main", "--watch", "--db", str(db_path)])
     assert watch_code == 0
     watch_out = capsys.readouterr().out
-    assert "[1/5] write_tests" in watch_out
-    assert "[5/5] write_report" in watch_out
+    assert "[#1] write_tests" in watch_out
+    assert "[#5] write_report" in watch_out
     assert "Tracing  :" in watch_out
+
+
+def test_placeholder_reject_exercises_langgraph_fix_loop_limit(tmp_path: Path) -> None:
+    store = SqliteRunLogStore(tmp_path / "reject.db")
+    result = run_workflow(
+        RunRequest(repo_ref="main"),
+        mode="placeholder",
+        store=store,
+        fault=FaultInjection(step_name="review_tests", mode="reject"),
+    )
+    assert result.status == RunStatus.FAILED
+    assert result.failed_step == "review_tests"
+    assert "2 fix loop(s)" in (result.error or "")
+
+    detail = store.get_run(result.run_id)
+    assert detail is not None
+    assert [s.step_name for s in detail.steps] == [
+        "write_tests",
+        "review_tests",
+        "write_tests",
+        "review_tests",
+        "write_tests",
+        "review_tests",
+        "run_jenkins",
+        "analyze_failures",
+        "write_report",
+    ]
+    assert all(s.status == StepStatus.SKIPPED for s in detail.steps[6:])

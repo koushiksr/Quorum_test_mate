@@ -39,8 +39,22 @@ def placeholder_review_tests(
     inp: TestReviewerInput,
     fault: FaultInjection | None = None,
 ) -> dict[str, Any]:
-    """Produce a placeholder review decision approving the drafted test files."""
+    """Produce a placeholder review decision approving (or rejecting on fault) the draft."""
     _maybe_inject_failure("review_tests", fault)
+    if fault is not None and fault.step_name == "review_tests" and fault.mode == "reject":
+        return {
+            "approved": False,
+            "fix_list": ["Replace placeholder assertion with a real check tied to the diff."],
+            "handoff": _handoff(
+                from_step="review_tests",
+                done="Rejected placeholder tests with 1 fix item",
+                done_source="placeholder:review_tests",
+                why="Simulated reviewer rejection to exercise the LangGraph fix loop",
+                why_source="fault:reject",
+                still_open="Revise tests and resubmit for review",
+                open_source="step:review_tests",
+            ),
+        }
     return {
         "approved": True,
         "fix_list": [],

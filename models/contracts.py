@@ -46,7 +46,7 @@ class FaultInjection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     step_name: str = Field(min_length=1)
-    mode: Literal["schema", "runtime", "handoff"] = "schema"
+    mode: Literal["schema", "runtime", "handoff", "reject"] = "schema"
 
 
 class TestWriterInput(BaseModel):

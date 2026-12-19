@@ -26,9 +26,13 @@ Hard rules:
 
 USER_PROMPT_TEMPLATE = """Run ID: {run_id}
 Repo Ref: {repo_ref}
+Attempt: {attempt_number}
 
 === NOTES ===
 {notes_block}
+
+=== REVIEWER FIX LIST (empty on first attempt) ===
+{fix_feedback_block}
 
 === GIT DIFF ===
 {diff_text}
@@ -59,6 +63,9 @@ class TestWriterAgentInput(BaseModel):
     repo_ref: str = Field(min_length=1)
     diff_text: str = Field(min_length=1)
     notes: dict[str, str] = Field(default_factory=dict)
+    attempt_number: int = Field(default=1, ge=1, le=3)
+    fix_list: list[str] = Field(default_factory=list)
+    previous_handoff: HandoffNote | None = None
 
 
 class TestWriterAgentOutput(BaseModel):
