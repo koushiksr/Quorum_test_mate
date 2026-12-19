@@ -5,9 +5,6 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
+.ruff_cache/
 .env
-.testmate/
-*.db
-*.sqlite
-*.sqlite3
 .DS_Store
