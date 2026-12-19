@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "testmate": "./manager/studio.py:graph"
+  },
+  "env": ".env"
+}

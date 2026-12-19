@@ -167,25 +167,46 @@ STEP_DEFINITIONS: tuple[StepDefinition, ...] = (
 PIPELINE_STEPS: tuple[str, ...] = tuple(defn.name for defn in STEP_DEFINITIONS)
 
 
-def build_workflow_graph(runner: StepRunner) -> Any:
+def build_workflow_graph(
+    runner: StepRunner,
+    *,
+    init_node: Callable[[WorkflowState], dict[str, Any]] | None = None,
+    finalize_node: Callable[[WorkflowState], dict[str, Any]] | None = None,
+    input_schema: type[Any] | None = None,
+) -> Any:
     """Compile the fixed-order LangGraph workflow with fail-fast schema routing."""
-    graph = StateGraph(WorkflowState)
+    graph = StateGraph(WorkflowState, input_schema=input_schema)
+
+    if init_node is not None:
+        graph.add_node("init_run", init_node)
+        graph.add_edge(START, "init_run")
+        graph.add_edge("init_run", STEP_DEFINITIONS[0].name)
+    else:
+        graph.add_edge(START, STEP_DEFINITIONS[0].name)
 
     for defn in STEP_DEFINITIONS:
         graph.add_node(defn.name, _make_step_node(defn, runner))
 
     graph.add_node("record_skipped", _make_skipped_node(runner))
-    graph.add_edge(START, STEP_DEFINITIONS[0].name)
+
+    terminal_target = "finalize_run" if finalize_node is not None else END
+    if finalize_node is not None:
+        graph.add_node("finalize_run", finalize_node)
+        graph.add_edge("finalize_run", END)
 
     for idx, defn in enumerate(STEP_DEFINITIONS):
-        next_target = STEP_DEFINITIONS[idx + 1].name if idx + 1 < len(STEP_DEFINITIONS) else END
+        next_target = (
+            STEP_DEFINITIONS[idx + 1].name
+            if idx + 1 < len(STEP_DEFINITIONS)
+            else terminal_target
+        )
         graph.add_conditional_edges(
             defn.name,
             _route_or_halt(next_target),
             {next_target: next_target, "record_skipped": "record_skipped"},
         )
 
-    graph.add_edge("record_skipped", END)
+    graph.add_edge("record_skipped", terminal_target)
     return graph.compile()
 
 

@@ -5,6 +5,7 @@ description = "Enterprise multi-agent test automation suite orchestrated with La
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "httpx>=0.27.0",
     "langgraph>=0.2.0",
     "langsmith>=0.10.15",
     "pydantic>=2.7.0",
@@ -13,6 +14,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "langgraph-cli[inmem]>=0.5.0",
     "pytest>=8.0.0",
     "ruff>=0.6.0",
 ]
@@ -20,6 +22,7 @@ dev = [
 [project.scripts]
 testmate-run = "manager.cli:main"
 testmate-timeline = "runlog.cli:main"
+testmate-write-tests = "manager.write_tests_cli:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -30,13 +33,15 @@ backend-path = ["."]
 cache-keys = [
     { file = "pyproject.toml" },
     { file = "_build_backend.py" },
+    { file = "agents/**/*.py" },
+    { file = "llm/**/*.py" },
     { file = "manager/**/*.py" },
     { file = "models/**/*.py" },
     { file = "runlog/**/*.py" },
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["manager", "models", "runlog"]
+packages = ["agents", "llm", "manager", "models", "runlog"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

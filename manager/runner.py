@@ -46,6 +46,7 @@ class StepRunner:
         raw_input: dict[str, Any] | BaseModel,
         fn: Callable[[TIn], Any],
         model_used: str | None = None,
+        usage_provider: Callable[[], tuple[str | None, int, int, float]] | None = None,
     ) -> tuple[dict[str, Any] | None, str | None]:
         """Validate input, run step, validate output, and persist the step outcome."""
         started_at = datetime.now(UTC)
@@ -82,17 +83,22 @@ class StepRunner:
         try:
             output_dict = _run_traced(input_dict)
         except StepExecutionError as exc:
+            used_model, in_tok, out_tok, cost = _read_usage(usage_provider, model_used)
             return self._record_failure(
                 run_id=run_id,
                 step_order=step_order,
                 step_name=step_name,
                 input_dict=input_dict,
-                model_used=model_used,
+                model_used=used_model,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                token_cost=cost,
                 started_at=started_at,
                 elapsed_ms=(time.perf_counter() - t0) * 1000.0,
                 error_msg=str(exc),
             )
         except Exception as exc:
+            used_model, in_tok, out_tok, cost = _read_usage(usage_provider, model_used)
             wrapped = StepExecutionError(
                 step_name=step_name,
                 step_input=input_dict,
@@ -103,12 +109,16 @@ class StepRunner:
                 step_order=step_order,
                 step_name=step_name,
                 input_dict=input_dict,
-                model_used=model_used,
+                model_used=used_model,
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                token_cost=cost,
                 started_at=started_at,
                 elapsed_ms=(time.perf_counter() - t0) * 1000.0,
                 error_msg=str(wrapped),
             )
 
+        used_model, in_tok, out_tok, cost = _read_usage(usage_provider, model_used)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
         record = StepRecord(
             run_id=run_id,
@@ -117,7 +127,10 @@ class StepRunner:
             status=StepStatus.PASSED,
             input_data=input_dict,
             output_data=output_dict,
-            model_used=model_used,
+            model_used=used_model,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            token_cost=cost,
             duration_ms=elapsed_ms,
             started_at=started_at,
             finished_at=datetime.now(UTC),
@@ -154,6 +167,9 @@ class StepRunner:
         step_name: str,
         input_dict: dict[str, Any],
         model_used: str | None,
+        input_tokens: int,
+        output_tokens: int,
+        token_cost: float,
         started_at: datetime,
         elapsed_ms: float,
         error_msg: str,
@@ -166,6 +182,9 @@ class StepRunner:
             input_data=input_dict,
             output_data=None,
             model_used=model_used,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            token_cost=token_cost,
             duration_ms=elapsed_ms,
             error=error_msg,
             started_at=started_at,
@@ -187,3 +206,13 @@ def _to_dict(raw_input: dict[str, Any] | BaseModel) -> dict[str, Any]:
     if isinstance(raw_input, dict):
         return raw_input
     return {"raw": raw_input}
+
+
+def _read_usage(
+    usage_provider: Callable[[], tuple[str | None, int, int, float]] | None,
+    fallback_model: str | None,
+) -> tuple[str | None, int, int, float]:
+    if usage_provider is None:
+        return fallback_model, 0, 0, 0.0
+    model_used, in_tok, out_tok, cost = usage_provider()
+    return model_used or fallback_model, in_tok, out_tok, cost

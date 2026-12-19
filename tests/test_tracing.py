@@ -39,6 +39,7 @@ def test_tracing_config_requires_api_key_and_never_leaks_secret(
     monkeypatch.delenv("LANGCHAIN_API_KEY", raising=False)
     monkeypatch.delenv("LANGSMITH_WORKSPACE_ID", raising=False)
     monkeypatch.delenv("LANGCHAIN_WORKSPACE_ID", raising=False)
+    monkeypatch.delenv("LANGSMITH_ENDPOINT", raising=False)
 
     missing_key_cfg = get_tracing_config(load_env=False)
     assert missing_key_cfg.requested is True
