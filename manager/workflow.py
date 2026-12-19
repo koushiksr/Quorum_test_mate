@@ -21,6 +21,7 @@ from manager.agent_steps import (
     AgentRuntime,
     live_analyze_failures,
     live_review_tests,
+    live_run_jenkins,
     live_write_report,
     live_write_tests,
 )
@@ -217,8 +218,8 @@ def _live_specs(runtime: AgentRuntime) -> tuple[StepSpec, ...]:
             "run_id": state["run_id"],
             "build_number": jenkins["build_number"],
             "environment_ok": jenkins["environment_ok"],
-            "environment_error": None if jenkins["environment_ok"] else jenkins["log_excerpt"],
-            "failures": [],
+            "environment_error": jenkins.get("environment_error"),
+            "failures": jenkins.get("failures") or [],
             "log_excerpt": jenkins["log_excerpt"],
             "notes": _load_notes_map(state),
             "handoff": jenkins["handoff"],
@@ -239,10 +240,6 @@ def _live_specs(runtime: AgentRuntime) -> tuple[StepSpec, ...]:
             "analyst_summary": analyst["summary"],
             "handoff": analyst["handoff"],
         }
-
-    def _jenkins_live_stub(inp: JenkinsRunInput, fault: FaultInjection | None) -> dict[str, Any]:
-        runtime.reset_usage()
-        return placeholder_run_jenkins(inp, fault)
 
     return (
         StepSpec(
@@ -266,7 +263,7 @@ def _live_specs(runtime: AgentRuntime) -> tuple[StepSpec, ...]:
             name="run_jenkins",
             input_model=JenkinsRunInput,
             output_model=JenkinsRunOutput,
-            handler=_jenkins_live_stub,
+            handler=lambda inp, _f: live_run_jenkins(inp, runtime),
             build_input=_jenkins_input,
         ),
         StepSpec(

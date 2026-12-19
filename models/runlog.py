@@ -27,6 +27,27 @@ class StepStatus(StrEnum):
     SKIPPED = "skipped"
 
 
+class VerdictType(StrEnum):
+    """QA team verdict recorded on a reported failure (Stage 6)."""
+
+    REAL_BUG = "real_bug"
+    FLAKY = "flaky"
+    WRONG_DIAGNOSIS = "wrong_diagnosis"
+
+
+class FeedbackRecord(BaseModel):
+    """Human QA verdict attached to a run and failing test ID."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str = Field(min_length=1)
+    test_id: str = Field(min_length=1)
+    verdict: VerdictType
+    notes: str = ""
+    recorded_by: str = Field(default="qa", min_length=1)
+    recorded_at: datetime
+
+
 class StepRecord(BaseModel):
     """Recorded execution details for one step under a run ID."""
 

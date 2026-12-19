@@ -14,7 +14,15 @@ from uuid import uuid4
 
 from dotenv import load_dotenv
 
-from models.runlog import RunDetail, RunRecord, RunStatus, StepRecord, StepStatus
+from models.runlog import (
+    FeedbackRecord,
+    RunDetail,
+    RunRecord,
+    RunStatus,
+    StepRecord,
+    StepStatus,
+    VerdictType,
+)
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -44,6 +52,17 @@ CREATE TABLE IF NOT EXISTS steps (
     started_at TEXT NOT NULL,
     finished_at TEXT,
     PRIMARY KEY (run_id, step_order),
+    FOREIGN KEY (run_id) REFERENCES runs(run_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    run_id TEXT NOT NULL,
+    test_id TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    recorded_by TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
     FOREIGN KEY (run_id) REFERENCES runs(run_id) ON DELETE CASCADE
 );
 """
@@ -83,6 +102,10 @@ class RunLogStore(Protocol):
     def get_run(self, run_id: str) -> RunDetail | None: ...
 
     def list_runs(self, limit: int = 20) -> list[RunRecord]: ...
+
+    def record_feedback(self, feedback: FeedbackRecord) -> None: ...
+
+    def list_feedback(self, run_id: str | None = None) -> list[FeedbackRecord]: ...
 
 
 class SqliteRunLogStore:
@@ -238,6 +261,48 @@ class SqliteRunLogStore:
                 (limit,),
             ).fetchall()
         return [_row_to_run(row) for row in rows]
+
+    def record_feedback(self, feedback: FeedbackRecord) -> None:
+        """Persist a QA verdict (real_bug, flaky, wrong_diagnosis) under a run ID."""
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO feedback (run_id, test_id, verdict, notes, recorded_by, recorded_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    feedback.run_id,
+                    feedback.test_id,
+                    feedback.verdict.value,
+                    feedback.notes,
+                    feedback.recorded_by,
+                    _to_iso(feedback.recorded_at),
+                ),
+            )
+
+    def list_feedback(self, run_id: str | None = None) -> list[FeedbackRecord]:
+        """List recorded QA verdicts, optionally filtered by run_id."""
+        with self._connect() as conn:
+            if run_id:
+                rows = conn.execute(
+                    "SELECT * FROM feedback WHERE run_id = ? ORDER BY recorded_at DESC",
+                    (run_id,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM feedback ORDER BY recorded_at DESC"
+                ).fetchall()
+        return [
+            FeedbackRecord(
+                run_id=row["run_id"],
+                test_id=row["test_id"],
+                verdict=VerdictType(row["verdict"]),
+                notes=row["notes"],
+                recorded_by=row["recorded_by"],
+                recorded_at=_from_iso(row["recorded_at"]) or datetime.now(UTC),
+            )
+            for row in rows
+        ]
 
 
 def _to_iso(dt: datetime) -> str:

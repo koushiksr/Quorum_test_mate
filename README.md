@@ -1,8 +1,8 @@
 # Testmate
 
-Enterprise multi-agent test automation suite orchestrated by **one plain-code LangGraph `StateGraph`** with a bounded review/fix loop.
+Enterprise multi-agent test automation suite orchestrated by **one plain-code LangGraph `StateGraph`** with bounded review/fix loops, Jenkins execution, flaky rerun detection, QA feedback verdicts, golden evals, and a Git webhook trigger.
 
-> Current status: **Unified LangGraph orchestration active (Stages 1–3 complete in code, `run_jenkins` stub until Stage 4).** All four specialist agents (`test_writer`, `test_reviewer`, `failure_analyst`, `report_writer`) are wired directly into one LangGraph graph with the `write_tests ↔ review_tests` fix loop (max 2 fix loops) and optional human approval gate.
+> Current status: **All 7 stages implemented** (`manager/`, `agents/`, `llm/`, `models/`, `runlog/`, `jenkins/`, `notes/`, `evals/`, `tests/`).
 
 ## Architecture (Single LangGraph `StateGraph`)
 
@@ -11,28 +11,30 @@ flowchart TD
     START([START]) --> write_tests["write_tests (strong LLM)"]
     write_tests --> review_tests["review_tests (strong LLM + deterministic checks)"]
     review_tests -->|"rejected & loop < 2"| write_tests
-    review_tests -->|"approved"| run_jenkins["run_jenkins (placeholder until Stage 4)"]
+    review_tests -->|"approved"| run_jenkins["run_jenkins (commit + Jenkins + rerun once)"]
     review_tests -->|"max 2 loops / error"| record_skipped["record_skipped"]
     run_jenkins --> analyze_failures["analyze_failures (strong LLM)"]
-    analyze_failures --> write_report["write_report (cheap LLM)"]
+    analyze_failures --> write_report["write_report (cheap LLM -> HTML + JSON)"]
     write_report --> END([END])
     record_skipped --> END
 ```
 
 ## Folder Layout
 
-- `manager/` — Single LangGraph `StateGraph` (`workflow.py`), unified live bindings for all 4 specialists (`agent_steps.py`), deterministic Test Writer scorecard (`test_writer_eval.py`), step runner (`runner.py`), retry rules (`retry.py`), inter-step schema validation (`validation.py`), LangSmith tracing config (`tracing.py`), LangGraph Studio entrypoints (`studio.py`), read-only note loader (`notes.py`), placeholder steps (`steps.py`), and thin CLIs (`cli.py`, `write_tests_cli.py`).
-- `agents/` — One file per specialist holding only its prompt and typed input/output models: `test_writer.py`, `test_reviewer.py`, `failure_analyst.py`, `report_writer.py`.
+- `manager/` — Unified LangGraph `StateGraph` (`workflow.py`), live specialist bindings + Jenkins/rerun orchestration (`agent_steps.py`), deterministic Test Writer scorecard (`test_writer_eval.py`), step runner (`runner.py`), retry rules (`retry.py`), schema validation (`validation.py`), LangSmith tracing config (`tracing.py`), LangGraph Studio entrypoints (`studio.py`), read-only notes loader (`notes.py`), placeholder steps (`steps.py`), manual CLI (`cli.py`), single-step writer CLI (`write_tests_cli.py`), and Git webhook server (`webhook.py`).
+- `agents/` — One file per specialist holding only its prompt and typed input/output Pydantic models: `test_writer.py`, `test_reviewer.py`, `failure_analyst.py`, `report_writer.py`.
 - `llm/` — Single `LLMClient` interface (`base.py`), env-driven config/factory (`config.py`), and adapters for OpenAI/OpenAI-compatible internal/Ollama models (`openai_adapter.py`), Anthropic (`anthropic_adapter.py`), and Gemini (`gemini_adapter.py`).
+- `jenkins/` — Jenkins REST API client + environment-vs-test failure classifier (`client.py`), branch commit helper (`git_commit.py`), and sample clean Windows `Jenkinsfile`.
+- `models/` — Shared Pydantic v2 contracts (`contracts.py`) including sourced `HandoffNote`, plus run-log and QA verdict models (`runlog.py`).
+- `runlog/` — Storage interface (`RunLogStore`) and SQLite implementation (`store.py`, swappable to Postgres later), timeline formatter (`timeline.py`), timeline CLI (`cli.py`), and QA verdict CLI (`feedback_cli.py`).
 - `notes/` — Human-maintained Markdown memory notes (`test_conventions.md`, `app_layout.md`, `known_flaky_tests.md`, `past_mistakes.md`). Agents only read these files.
-- `models/` — Shared Pydantic v2 contracts (`contracts.py`) including sourced `HandoffNote`, plus run-log models (`runlog.py`).
-- `runlog/` — Storage interface (`RunLogStore`) and SQLite implementation (`store.py`, swappable to Postgres later), timeline formatter (`timeline.py`), and timeline CLI (`cli.py`).
-- `tests/` — Testmate's own automated tests (isolated from `.env` LangSmith tracing via `conftest.py`).
-- `langgraph.json` — Local Agent Server config exposing `testmate` (placeholder) and `testmate_live` (live agents) in LangSmith Studio.
-- `.env.example` — Sample environment configuration (`TESTMATE_*`, `LANGSMITH_*`, `LLM_*`).
+- `evals/` — Golden past changes (`cases/*.json`) and scoring script (`score.py`).
+- `tests/` — Testmate's own automated test suite (isolated from `.env` LangSmith tracing via `conftest.py`).
+- `langgraph.json` — Local Agent Server config exposing `testmate` and `testmate_live` in LangSmith Studio.
+- `.env.example` — Sample environment config (`TESTMATE_*`, `LANGSMITH_*`, `LLM_*`, `JENKINS_*`).
 - `requirements.txt` / `requirements-dev.txt` — Pinned dependencies exported from `uv.lock` for `pip` users.
 
-## Recreate the Exact Environment
+## Setup
 
 Requires Python 3.11+ (pinned to Python 3.12 in `.python-version`).
 
@@ -41,47 +43,75 @@ cp .env.example .env
 uv sync --frozen
 ```
 
-## How to Run
+## How to Run Each Stage
 
-### 1. Inspect the LangGraph diagram (shows the real fix loop)
+### Stage 1 — Manager, Schema Checks & Timeline
 
 ```bash
 uv run testmate-run --show-graph
-```
-
-### 2. Run the unified LangGraph pipeline
-
-```bash
-# Live multi-agent run through all 4 specialists + fix loop (uses .env LLM config)
-uv run testmate-run --mode live --repo-ref koushiksr/ai_job_bot@17ce97b --diff-file .testmate/ai_job_bot_latest.diff --watch
-
-# Live run with interactive human approval pause before Jenkins
-uv run testmate-run --mode live --repo-ref koushiksr/ai_job_bot@17ce97b --diff-file .testmate/ai_job_bot_latest.diff --require-approval --watch
-
-# Placeholder mode (offline) — passing run, schema failure, or fix-loop exhaustion
 uv run testmate-run --repo-ref main --watch
 uv run testmate-run --repo-ref main --fail-step review_tests --fail-mode schema --watch
-uv run testmate-run --repo-ref main --fail-step review_tests --fail-mode reject --watch
+uv run testmate-timeline --list
+uv run testmate-timeline <run_id> --json
 ```
 
-### 3. Run only the `write_tests` node (still goes through LangGraph) + scorecard
+### Stage 2 — Test Writer (via LangGraph) & Scorecard
 
 ```bash
 uv run testmate-write-tests --diff-file .testmate/ai_job_bot_latest.diff --repo-ref koushiksr/ai_job_bot@17ce97b
 ```
 
-### 4. Inspect runs & open in LangSmith Studio
+### Stage 3 — Test Reviewer, Fix Loop (max 2) & Human Approval Pause
 
 ```bash
-uv run testmate-timeline --list
-uv run testmate-timeline <run_id>
-uv run testmate-timeline <run_id> --json
+# Offline fix-loop limit proof
+uv run testmate-run --repo-ref main --fail-step review_tests --fail-mode reject --watch
 
-# Open visually in LangSmith Studio (both `testmate` and `testmate_live` graphs)
+# Live run through all 4 specialists with optional interactive human approval before Jenkins
+uv run testmate-run --mode live --diff-file .testmate/ai_job_bot_latest.diff --repo-ref koushiksr/ai_job_bot@17ce97b --require-approval --watch
+```
+
+### Stage 4 & 5 — Branch Commit, Jenkins, Flaky Rerun & HTML/JSON Reports
+
+Set `JENKINS_URL`, `JENKINS_JOB_NAME`, `JENKINS_USER`, and `JENKINS_API_TOKEN` in `.env` (or omit `JENKINS_URL` to use the local dry-run Jenkins stub), and optionally pass `--commit-repo` / `--push-branch`:
+
+```bash
+uv run testmate-run --mode live --git-range HEAD~1..HEAD --commit-repo /path/to/product-repo --watch
+```
+
+Reports are written to `.testmate/reports/<run_id>.html` and `.testmate/reports/<run_id>.json`.
+
+### Stage 6 — QA Verdicts & Evals Scoring
+
+```bash
+# Record QA team verdict on a failure (real_bug | flaky | wrong_diagnosis)
+uv run testmate-feedback record <run_id> <test_id> --verdict flaky --notes "Passed on manual rerun" --by alice
+uv run testmate-feedback list --run-id <run_id>
+
+# Score agents against golden cases (mock baseline or live LLM)
+uv run testmate-evals --mode mock
+uv run testmate-evals --mode live --json
+```
+
+### Stage 7 — Manual Trigger & Git Push Webhook
+
+```bash
+# Manual trigger
+uv run testmate-run --mode live --git-range HEAD~1..HEAD --repo-ref main --watch
+
+# Git push webhook (set TESTMATE_WEBHOOK_SECRET in .env for HMAC-SHA256 verification)
+uv run testmate-webhook --host 127.0.0.1 --port 8080 --mode placeholder
+# Local dev only (unsigned):
+uv run testmate-webhook --host 127.0.0.1 --port 8080 --allow-unsigned
+```
+
+### LangSmith Studio
+
+```bash
 uv run langgraph dev --allow-blocking --studio-url https://aws.smith.langchain.com
 ```
 
-### 5. Tests and lint
+### Tests & Lint
 
 ```bash
 uv run pytest -v

@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -39,6 +41,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--diff-file",
         default=None,
         help="Optional path to a git diff file to include in the run request.",
+    )
+    parser.add_argument(
+        "--git-range",
+        default=None,
+        help="Optional git revision range read via `git diff` (e.g. HEAD~1..HEAD).",
+    )
+    parser.add_argument(
+        "--commit-repo",
+        default=None,
+        help="Local git repo where approved tests are committed onto branch testmate/<run_id>.",
+    )
+    parser.add_argument(
+        "--push-branch",
+        action="store_true",
+        help="Push the committed testmate/<run_id> branch to origin.",
     )
     parser.add_argument(
         "--notes-dir",
@@ -105,6 +122,17 @@ def main(argv: list[str] | None = None) -> int:
     diff_text = ""
     if args.diff_file:
         diff_text = Path(args.diff_file).read_text(encoding="utf-8")
+    elif args.git_range:
+        proc = subprocess.run(
+            ["git", "diff", args.git_range],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            print(f"Error: git diff failed: {proc.stderr.strip()}", file=sys.stderr)
+            return 1
+        diff_text = proc.stdout
 
     fault = (
         FaultInjection(step_name=args.fail_step, mode=args.fail_mode)
@@ -112,7 +140,11 @@ def main(argv: list[str] | None = None) -> int:
         else None
     )
     store = SqliteRunLogStore(db_path=args.db)
-    runtime = AgentRuntime(notes_dir=Path(args.notes_dir))
+    runtime = AgentRuntime(
+        notes_dir=Path(args.notes_dir),
+        commit_repo_dir=Path(args.commit_repo) if args.commit_repo else None,
+        push_branch=args.push_branch,
+    )
     approval_cb = _prompt_human_approval if args.require_approval else None
     result = run_workflow(
         RunRequest(repo_ref=args.repo_ref, diff_text=diff_text),

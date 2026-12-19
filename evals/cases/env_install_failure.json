@@ -1,0 +1,46 @@
+{
+  "case_id": "env_install_failure",
+  "agent": "failure_analyst",
+  "description": "Windows installer exited non-zero before pytest ran",
+  "input": {
+    "run_id": "eval-env-1",
+    "build_number": 202,
+    "environment_ok": false,
+    "environment_error": "Environment failure during 'install' stage (see Jenkins console log).",
+    "failures": [],
+    "log_excerpt": "msiexec /i setup.msi /qn exited with 1603\nTESTMATE_ENV_FAILURE: install",
+    "handoff": {
+      "from_step": "run_jenkins",
+      "what_was_done": [{"text": "Jenkins build #202 install failed", "source": "jenkins:#202"}],
+      "why": [{"text": "Separate env failure from test bugs", "source": "jenkins/Jenkinsfile"}],
+      "what_is_still_open": []
+    }
+  },
+  "expected": {
+    "environment_ok": false,
+    "expected_categories": ["environment"],
+    "expected_flaky_tests": []
+  },
+  "baseline_output": {
+    "environment_ok": false,
+    "failure_groups": [
+      {
+        "group_id": "env-install",
+        "root_cause": "Windows MSI installer exited with code 1603",
+        "category": "environment",
+        "confidence": "high",
+        "test_ids": ["environment::install"],
+        "evidence": "jenkins:#202 TESTMATE_ENV_FAILURE: install",
+        "suggested_owner": "build-infra"
+      }
+    ],
+    "flaky_tests": [],
+    "summary": "Build #202 failed during installer setup before pytest ran.",
+    "handoff": {
+      "from_step": "analyze_failures",
+      "what_was_done": [{"text": "Classified build #202 as install env failure", "source": "jenkins:#202"}],
+      "why": [{"text": "Prevent false product bug filings", "source": "notes/test_conventions.md"}],
+      "what_is_still_open": []
+    }
+  }
+}

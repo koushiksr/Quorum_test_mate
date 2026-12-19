@@ -1,0 +1,53 @@
+{
+  "case_id": "flaky_selenium_wait",
+  "agent": "failure_analyst",
+  "description": "Selenium test failed once with TimeoutException and passed on rerun",
+  "input": {
+    "run_id": "eval-flaky-1",
+    "build_number": 303,
+    "environment_ok": true,
+    "environment_error": null,
+    "failures": [
+      {
+        "test_id": "tests/test_login.py::test_login_redirects",
+        "error_message": "TimeoutException: waiting for dashboard element",
+        "traceback": "selenium.common.exceptions.TimeoutException",
+        "rerun_status": "passed"
+      }
+    ],
+    "log_excerpt": "Run 1 failed TimeoutException; rerun passed.",
+    "handoff": {
+      "from_step": "run_jenkins",
+      "what_was_done": [{"text": "Jenkins build #303 had 1 failure, passed on rerun", "source": "jenkins:#303"}],
+      "why": [{"text": "Detect flaky tests by single rerun", "source": "jenkins/Jenkinsfile"}],
+      "what_is_still_open": []
+    }
+  },
+  "expected": {
+    "environment_ok": true,
+    "expected_categories": ["flaky"],
+    "expected_flaky_tests": ["tests/test_login.py::test_login_redirects"]
+  },
+  "baseline_output": {
+    "environment_ok": true,
+    "failure_groups": [
+      {
+        "group_id": "flaky-login",
+        "root_cause": "Transient Selenium wait timeout on login redirect",
+        "category": "flaky",
+        "confidence": "high",
+        "test_ids": ["tests/test_login.py::test_login_redirects"],
+        "evidence": "jenkins:#303 rerun_status=passed",
+        "suggested_owner": "qa-automation"
+      }
+    ],
+    "flaky_tests": ["tests/test_login.py::test_login_redirects"],
+    "summary": "Marked test_login_redirects flaky after passing on rerun.",
+    "handoff": {
+      "from_step": "analyze_failures",
+      "what_was_done": [{"text": "Marked 1 flaky test from rerun", "source": "jenkins:#303"}],
+      "why": [{"text": "Rerun passed after initial timeout", "source": "jenkins:#303"}],
+      "what_is_still_open": []
+    }
+  }
+}

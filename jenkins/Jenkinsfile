@@ -1,0 +1,78 @@
+// Sample Testmate Jenkinsfile for a clean Windows agent.
+// 1. Checks out the approved test branch
+// 2. Installs the final product build
+// 3. Verifies the app launches cleanly (separating environment failures from test failures)
+// 4. Runs pytest (or only selected failures when ONLY_TESTS is passed for Stage 5 flaky rerun)
+
+pipeline {
+    agent {
+        label 'windows-clean'
+    }
+
+    parameters {
+        string(name: 'TEST_BRANCH', defaultValue: 'main', description: 'Git branch containing approved Testmate tests')
+        string(name: 'BUILD_INSTALLER_PATH', defaultValue: '', description: 'Path or artifact URL for final Windows installer')
+        string(name: 'APP_EXE_PATH', defaultValue: '', description: 'Installed executable path to launch-check')
+        string(name: 'ONLY_TESTS', defaultValue: '', description: 'Optional space-separated pytest node IDs for flaky rerun')
+    }
+
+    stages {
+        stage('Checkout Tests') {
+            steps {
+                checkout scm
+                bat "git checkout %TEST_BRANCH%"
+            }
+        }
+
+        stage('Install Final Build') {
+            steps {
+                script {
+                    def rc = bat(
+                        returnStatus: true,
+                        script: 'if not "%BUILD_INSTALLER_PATH%"=="" (msiexec /i "%BUILD_INSTALLER_PATH%" /qn /norestart) else (echo Skipping installer — BUILD_INSTALLER_PATH not set)'
+                    )
+                    if (rc != 0) {
+                        echo 'TESTMATE_ENV_FAILURE: install'
+                        error("Installer failed with exit code ${rc}")
+                    }
+                }
+            }
+        }
+
+        stage('Launch Smoke Check') {
+            steps {
+                script {
+                    def rc = bat(
+                        returnStatus: true,
+                        script: 'powershell -NoProfile -Command "if ($env:APP_EXE_PATH) { $p = Start-Process -FilePath $env:APP_EXE_PATH -PassThru; Start-Sleep -Seconds 5; if ($p.HasExited) { exit 1 }; Stop-Process -Id $p.Id -Force }"'
+                    )
+                    if (rc != 0) {
+                        echo 'TESTMATE_ENV_FAILURE: launch'
+                        error('Product build failed to launch cleanly')
+                    }
+                }
+            }
+        }
+
+        stage('Run pytest') {
+            steps {
+                bat '''
+                    if exist reports rmdir /s /q reports
+                    mkdir reports
+                    if "%ONLY_TESTS%"=="" (
+                        pytest --junitxml=reports/junit.xml
+                    ) else (
+                        pytest %ONLY_TESTS% --junitxml=reports/junit.xml
+                    )
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'reports/junit.xml'
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'reports/**'
+        }
+    }
+}

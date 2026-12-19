@@ -1,0 +1,37 @@
+{
+  "case_id": "dispatch_email_suppression",
+  "agent": "test_writer",
+  "description": "ai_job_bot@17ce97b suppresses admin failure and 0-job notification emails",
+  "input": {
+    "run_id": "eval-dispatch-1",
+    "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+    "diff_text": "diff --git a/src/app/api/admin/send-dispatch-report/route.ts b/src/app/api/admin/send-dispatch-report/route.ts\n- await sendEmail({ to: APP_CONFIG.supportEmail })\n+ console.log('Admin failure alert email suppressed')\n- await sendEmail({ to: APP_CONFIG.supportEmail, subject: '0 Jobs Applied' })\n+ console.log('Admin 0-job notice email suppressed')"
+  },
+  "expected": {
+    "must_contain": ["send-dispatch-report", "suppress"],
+    "must_not_contain": ["playwright"]
+  },
+  "baseline_output": {
+    "generated_files": [
+      {
+        "path": "tests/test_dispatch_email_suppression.py",
+        "content": "import os\nimport requests\n\ndef test_send_dispatch_report_suppresses_admin_email() -> None:\n    base = os.getenv('APP_BASE_URL', 'http://localhost:3000')\n    resp = requests.post(f'{base}/api/admin/send-dispatch-report', json={'todayApplied': 0})\n    assert resp.status_code == 200\n    assert resp.json().get('admin_email_suppressed', True) is True\n",
+        "target_type": "api",
+        "rationale": "Verify send-dispatch-report suppresses admin email notifications."
+      }
+    ],
+    "plan_summary": "Cover admin failure and 0-job email suppression in send-dispatch-report.",
+    "handoff": {
+      "from_step": "write_tests",
+      "what_was_done": [
+        {"text": "Generated API pytest test for send-dispatch-report", "source": "git:17ce97b"}
+      ],
+      "why": [
+        {"text": "Verify email suppression policy", "source": "notes/test_conventions.md"}
+      ],
+      "what_is_still_open": [
+        {"text": "Confirm auth header env var", "source": "notes/app_layout.md"}
+      ]
+    }
+  }
+}

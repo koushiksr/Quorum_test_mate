@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -113,8 +113,15 @@ class JenkinsRunOutput(BaseModel):
 
     build_number: int = Field(ge=1)
     environment_ok: bool
+    environment_stage: Literal["none", "install", "launch", "agent"] = "none"
+    environment_error: str | None = None
     total_tests: int = Field(ge=0)
     failed_tests: int = Field(ge=0)
+    failures: list[dict[str, Any]] = Field(default_factory=list)
+    test_branch: str | None = None
+    commit_sha: str | None = None
+    rerun_build_number: int | None = None
+    flaky_from_rerun: list[str] = Field(default_factory=list)
     log_excerpt: str
     handoff: HandoffNote
 

@@ -19,6 +19,7 @@ from agents.failure_analyst import (
 from agents.failure_analyst import (
     FailureAnalystAgentInput,
     FailureAnalystAgentOutput,
+    FailureCase,
 )
 from agents.report_writer import (
     SYSTEM_PROMPT as REPORT_SYSTEM_PROMPT,
@@ -52,9 +53,13 @@ from agents.test_writer import (
     TestWriterAgentInput,
     TestWriterAgentOutput,
 )
+from jenkins.client import JenkinsClient, get_jenkins_config
+from jenkins.git_commit import commit_tests_to_branch
 from llm.base import LLMClient, LLMError, LLMRequest, ModelTier
 from llm.config import create_llm_client
+from manager.steps import placeholder_run_jenkins
 from manager.test_writer_eval import evaluate_test_writer_output
+from models.contracts import JenkinsRunInput
 
 _PLAYWRIGHT_PATTERN = re.compile(r"\b(import\s+playwright|from\s+playwright)\b", re.IGNORECASE)
 _HARD_BLOCKER_CHECKS = frozenset(
@@ -77,13 +82,19 @@ class AgentRuntime:
 
     strong_client: LLMClient | None = None
     cheap_client: LLMClient | None = None
+    jenkins_client: JenkinsClient | None = None
+    commit_repo_dir: Path | None = None
+    push_branch: bool = False
     generated_dir: Path | None = None
     reports_dir: Path = field(default_factory=lambda: Path(".testmate/reports"))
     notes_dir: Path = field(default_factory=lambda: Path("notes"))
     last_usage: tuple[str | None, int, int, float] = (None, 0, 0, 0.0)
     written_files: list[str] = field(default_factory=list)
+    test_branch: str | None = None
+    commit_sha: str | None = None
     report_path: str | None = None
     drilldown_path: str | None = None
+    flaky_from_rerun: list[str] = field(default_factory=list)
 
     def reset_usage(self) -> None:
         self.last_usage = (None, 0, 0, 0.0)
@@ -235,6 +246,93 @@ def live_review_tests(inp: TestReviewerAgentInput, runtime: AgentRuntime) -> dic
     return _enforce_deterministic_review(inp, validated).model_dump(mode="json")
 
 
+def live_run_jenkins(inp: JenkinsRunInput, runtime: AgentRuntime) -> dict[str, Any]:
+    """Commit approved tests, trigger Jenkins, rerun failures once, and classify results."""
+    runtime.reset_usage()
+    client = runtime.jenkins_client
+    if client is None:
+        cfg = get_jenkins_config()
+        if cfg is None:
+            return placeholder_run_jenkins(inp)
+        client = JenkinsClient(cfg)
+
+    branch_name: str | None = None
+    commit_sha: str | None = None
+    if runtime.commit_repo_dir is not None and runtime.written_files:
+        branch_name = f"testmate/{inp.run_id}"
+        commit_sha = commit_tests_to_branch(
+            repo_dir=runtime.commit_repo_dir,
+            branch_name=branch_name,
+            test_files=runtime.written_files,
+            commit_message=f"Add Testmate approved tests for {inp.run_id}",
+            push=runtime.push_branch,
+        )
+        runtime.test_branch = branch_name
+        runtime.commit_sha = commit_sha
+
+    params = {"TEST_BRANCH": branch_name or "main"}
+    first = client.run_and_collect(params)
+
+    rerun_build_number: int | None = None
+    flaky_from_rerun: list[str] = []
+    updated_failures: list[FailureCase] = list(first.failures)
+
+    # Stage 5: rerun failures exactly once to separate flaky tests from deterministic ones.
+    if first.environment_ok and first.failures:
+        failed_ids = [f.test_id for f in first.failures]
+        rerun = client.run_and_collect({**params, "ONLY_TESTS": " ".join(failed_ids)})
+        rerun_build_number = rerun.build_number
+        still_failing = {f.test_id for f in rerun.failures}
+        updated_failures = []
+        for item in first.failures:
+            if item.test_id in still_failing:
+                updated_failures.append(item.model_copy(update={"rerun_status": "failed"}))
+            else:
+                updated_failures.append(item.model_copy(update={"rerun_status": "passed"}))
+                flaky_from_rerun.append(item.test_id)
+
+    runtime.flaky_from_rerun = flaky_from_rerun
+    done_text = (
+        f"Jenkins build #{first.build_number} env failure ({first.environment_stage})"
+        if not first.environment_ok
+        else (
+            f"Jenkins build #{first.build_number}: {first.failed_tests} failure(s), "
+            f"{len(flaky_from_rerun)} flaky on rerun"
+        )
+    )
+    return {
+        "build_number": first.build_number,
+        "environment_ok": first.environment_ok,
+        "environment_stage": first.environment_stage,
+        "environment_error": first.environment_error,
+        "total_tests": first.total_tests,
+        "failed_tests": first.failed_tests,
+        "failures": [f.model_dump(mode="json") for f in updated_failures],
+        "test_branch": branch_name,
+        "commit_sha": commit_sha,
+        "rerun_build_number": rerun_build_number,
+        "flaky_from_rerun": flaky_from_rerun,
+        "log_excerpt": first.log_excerpt,
+        "handoff": {
+            "from_step": "run_jenkins",
+            "what_was_done": [
+                {"text": done_text, "source": f"jenkins:#{first.build_number}"}
+            ],
+            "why": [
+                {
+                    "text": "Run approved tests on clean Windows agent and rerun failures once",
+                    "source": "jenkins/Jenkinsfile",
+                }
+            ],
+            "what_is_still_open": (
+                [{"text": "Group root causes in failure analysis", "source": "step:run_jenkins"}]
+                if not first.environment_ok or first.failures
+                else []
+            ),
+        },
+    }
+
+
 def live_analyze_failures(inp: FailureAnalystAgentInput, runtime: AgentRuntime) -> dict[str, Any]:
     """Run the Failure Analyst specialist (strong tier)."""
     output_example = {
@@ -270,13 +368,24 @@ def live_analyze_failures(inp: FailureAnalystAgentInput, runtime: AgentRuntime) 
         handoff_json=inp.handoff.model_dump_json(indent=2),
         output_example_json=json.dumps(output_example, indent=2),
     )
-    return call_json_agent(
+    raw = call_json_agent(
         runtime,
         tier="strong",
         system_prompt=ANALYST_SYSTEM_PROMPT,
         user_prompt=user_prompt,
         output_model=FailureAnalystAgentOutput,
     )
+    validated = FailureAnalystAgentOutput.model_validate(raw)
+    merged_flaky = list(dict.fromkeys([*runtime.flaky_from_rerun, *validated.flaky_tests]))
+    for case in inp.failures:
+        if case.rerun_status == "passed" and case.test_id not in merged_flaky:
+            merged_flaky.append(case.test_id)
+    return validated.model_copy(
+        update={
+            "environment_ok": inp.environment_ok,
+            "flaky_tests": merged_flaky,
+        }
+    ).model_dump(mode="json")
 
 
 def live_write_report(inp: ReportWriterAgentInput, runtime: AgentRuntime) -> dict[str, Any]:
@@ -325,11 +434,23 @@ def live_write_report(inp: ReportWriterAgentInput, runtime: AgentRuntime) -> dic
     runtime.reports_dir.mkdir(parents=True, exist_ok=True)
     html_file = runtime.reports_dir / f"{inp.run_id}.html"
     json_file = runtime.reports_dir / f"{inp.run_id}.json"
+    drilldown = {
+        "run_id": inp.run_id,
+        "repo_ref": inp.repo_ref,
+        "build_number": inp.build_number,
+        "environment_ok": inp.environment_ok,
+        "total_tests": inp.total_tests,
+        "failed_tests": inp.failed_tests,
+        "flaky_tests": inp.flaky_tests,
+        "analyst_summary": inp.analyst_summary,
+        "failure_groups": [g.model_dump(mode="json") for g in inp.failure_groups],
+        **validated.drilldown_json,
+    }
     html_file.write_text(validated.html_report, encoding="utf-8")
-    json_file.write_text(json.dumps(validated.drilldown_json, indent=2), encoding="utf-8")
+    json_file.write_text(json.dumps(drilldown, indent=2), encoding="utf-8")
     runtime.report_path = str(html_file)
     runtime.drilldown_path = str(json_file)
-    return validated.model_dump(mode="json")
+    return validated.model_copy(update={"drilldown_json": drilldown}).model_dump(mode="json")
 
 
 def _enforce_deterministic_review(

@@ -23,6 +23,9 @@ dev = [
 testmate-run = "manager.cli:main"
 testmate-timeline = "runlog.cli:main"
 testmate-write-tests = "manager.write_tests_cli:main"
+testmate-feedback = "runlog.feedback_cli:main"
+testmate-evals = "evals.score:main"
+testmate-webhook = "manager.webhook:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -34,6 +37,8 @@ cache-keys = [
     { file = "pyproject.toml" },
     { file = "_build_backend.py" },
     { file = "agents/**/*.py" },
+    { file = "evals/**/*.py" },
+    { file = "jenkins/**/*.py" },
     { file = "llm/**/*.py" },
     { file = "manager/**/*.py" },
     { file = "models/**/*.py" },
@@ -41,7 +46,7 @@ cache-keys = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["agents", "llm", "manager", "models", "runlog"]
+packages = ["agents", "evals", "jenkins", "llm", "manager", "models", "runlog"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
