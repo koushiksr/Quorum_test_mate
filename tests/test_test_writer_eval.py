@@ -52,9 +52,9 @@ def test_scorecard_passes_strong_diff_grounded_api_test() -> None:
         )
     )
     scorecard = evaluate_test_writer_output(good, diff_text=_SAMPLE_DIFF)
-    assert scorecard.passed_count == 8
-    assert scorecard.total_count == 8
-    assert "8/8 passed" in format_scorecard(scorecard)
+    assert scorecard.passed_count == 10
+    assert scorecard.total_count == 10
+    assert "10/10 passed" in format_scorecard(scorecard)
 
 
 def test_scorecard_flags_trivial_assert_and_placeholder_source() -> None:

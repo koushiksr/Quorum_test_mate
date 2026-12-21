@@ -12,6 +12,21 @@ from agents.test_writer import GeneratedTestFile, TestWriterAgentOutput
 _PLAYWRIGHT_RE = re.compile(r"\bplaywright\b", re.IGNORECASE)
 _DIFF_FILE_RE = re.compile(r"^diff --git a/(.+?) b/(.+?)$", re.MULTILINE)
 _TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{3,}")
+_PLACEHOLDER_PATH_RE = re.compile(r"<[A-Za-z_][A-Za-z0-9_.\- ]*>")
+_PLACEHOLDER_CONTENT_RE = re.compile(
+    r"<(?:feature_name|your_[a-z0-9_]+|replace_[a-z0-9_]+|placeholder|endpoint|selector|"
+    r"automation_id|api_key|url)>",
+    re.IGNORECASE,
+)
+_SECRET_PATTERNS = (
+    re.compile(r"lsv2_[a-z]{2}_[A-Za-z0-9_]{12,}"),
+    re.compile(r"gh[opsu]_[A-Za-z0-9]{20,}"),
+    re.compile(r"sk-[A-Za-z0-9]{20,}"),
+    re.compile(r"AIza[A-Za-z0-9_-]{20,}"),
+    re.compile(
+        r"""(?i)\b(?:api_key|password|secret|access_token)\s*=\s*["'][^"']{8,}["']"""
+    ),
+)
 _STOP_WORDS = frozenset(
     {
         "const",
@@ -76,7 +91,7 @@ def evaluate_test_writer_output(
     *,
     diff_text: str,
 ) -> TestWriterScorecard:
-    """Grade one validated TestWriterAgentOutput on 8 deterministic checks."""
+    """Grade one validated TestWriterAgentOutput on 10 deterministic harness checks."""
     files = output.generated_files
     parsed_trees: list[ast.Module] = []
     syntax_errors: list[str] = []
@@ -99,6 +114,8 @@ def evaluate_test_writer_output(
         _check_stack_matches_target(files),
         _check_diff_grounded(output, diff_text),
         _check_handoff_sourced(output),
+        _check_no_unfilled_placeholders(files),
+        _check_no_hardcoded_secrets(files),
     ]
     passed = sum(1 for c in checks if c.passed)
     return TestWriterScorecard(passed_count=passed, total_count=len(checks), checks=checks)
@@ -274,4 +291,30 @@ def _check_handoff_sourced(output: TestWriterAgentOutput) -> EvalCheck:
         name="handoff_sourced",
         passed=not bad,
         detail="concrete sources recorded" if not bad else "contains unfilled <...> placeholders",
+    )
+
+
+def _check_no_unfilled_placeholders(files: list[GeneratedTestFile]) -> EvalCheck:
+    hits: list[str] = []
+    for item in files:
+        if _PLACEHOLDER_PATH_RE.search(item.path):
+            hits.append(f"path:{item.path}")
+        if _PLACEHOLDER_CONTENT_RE.search(item.content):
+            hits.append(f"content:{item.path}")
+    return EvalCheck(
+        name="no_unfilled_placeholders",
+        passed=not hits,
+        detail="clean" if not hits else f"unfilled placeholder in: {', '.join(hits)}",
+    )
+
+
+def _check_no_hardcoded_secrets(files: list[GeneratedTestFile]) -> EvalCheck:
+    hits: list[str] = []
+    for item in files:
+        if any(pattern.search(item.content) for pattern in _SECRET_PATTERNS):
+            hits.append(item.path)
+    return EvalCheck(
+        name="no_hardcoded_secrets",
+        passed=not hits,
+        detail="clean" if not hits else f"possible hardcoded secret in: {', '.join(hits)}",
     )

@@ -356,4 +356,4 @@ def test_write_tests_cli_runs_through_langgraph_on_diff_file(
     out = capsys.readouterr().out
     assert "[PASS] 1. write_tests" in out
     assert "model=fake-strong" in out
-    assert "Test Writer Scorecard: 8/8 passed" in out
+    assert "Test Writer Scorecard: 10/10 passed" in out

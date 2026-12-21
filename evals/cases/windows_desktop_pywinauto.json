@@ -1,0 +1,47 @@
+{
+  "case_id": "windows_desktop_pywinauto",
+  "agent": "test_writer",
+  "input": {
+    "run_id": "eval-dell-desktop-1",
+    "repo_ref": "dell/windows-client@a1b2c3d",
+    "diff_text": "diff --git a/Client/DiagnosticsView.cs b/Client/DiagnosticsView.cs\n- StartScanButton.IsEnabled = false;\n+ StartScanButton.IsEnabled = true;\n+ StatusLabel.Text = \"Ready for hardware scan\";\n",
+    "attempt_number": 1,
+    "fix_list": []
+  },
+  "expected": {
+    "must_contain": ["pywinauto", "diagnostics"],
+    "must_not_contain": ["playwright", "subprocess"]
+  },
+  "baseline_output": {
+    "generated_files": [
+      {
+        "path": "tests/test_diagnostics_view.py",
+        "content": "import os\nfrom pywinauto import Application\n\n\ndef test_diagnostics_start_scan_enabled() -> None:\n    exe_path = os.getenv('APP_EXE_PATH', 'C:/Apps/DellClient.exe')\n    app = Application(backend='uia').start(exe_path)\n    win = app.top_window()\n    btn = win.child_window(title='StartScanButton')\n    assert btn.is_enabled() is True\n    status_text = win.child_window(title='StatusLabel').window_text()\n    assert 'Ready for hardware scan' in status_text\n",
+        "target_type": "desktop",
+        "rationale": "Verify DiagnosticsView enables StartScanButton and shows ready status."
+      }
+    ],
+    "plan_summary": "Check DiagnosticsView enables StartScanButton and displays Ready for hardware scan.",
+    "handoff": {
+      "from_step": "write_tests",
+      "what_was_done": [
+        {
+          "text": "Generated pywinauto UIA test for DiagnosticsView",
+          "source": "git:dell/windows-client@a1b2c3d"
+        }
+      ],
+      "why": [
+        {
+          "text": "Use pywinauto UIA backend for Windows desktop apps",
+          "source": "products/dell_windows_template/notes/app_layout.md"
+        }
+      ],
+      "what_is_still_open": [
+        {
+          "text": "Confirm real AutomationId for StartScanButton via Inspect.exe",
+          "source": "products/dell_windows_template/notes/app_layout.md"
+        }
+      ]
+    }
+  }
+}

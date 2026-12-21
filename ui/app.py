@@ -26,6 +26,7 @@ from jenkins.client import get_jenkins_config
 from llm.base import LLMClient
 from llm.config import create_llm_client
 from manager.agent_steps import AgentRuntime, AgentStrategy
+from manager.context_retriever import describe_enterprise_readiness
 from manager.products import ProductProfile, build_custom_product, list_products, load_product
 from manager.prompts import list_all_prompts
 from manager.repo_fetcher import enrich_product_from_context, fetch_repo_context
@@ -703,6 +704,7 @@ def _check_system_status(*, products_dir: Path, prompts_dir: Path) -> dict[str, 
             "status": "live" if jenkins_cfg else "dry-run",
             "job": jenkins_cfg.job_name if jenkins_cfg else "local-stub",
         },
+        "context_engine": describe_enterprise_readiness(),
     }
 
 

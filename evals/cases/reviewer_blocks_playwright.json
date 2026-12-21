@@ -1,0 +1,73 @@
+{
+  "case_id": "reviewer_blocks_playwright",
+  "agent": "test_reviewer",
+  "input": {
+    "run_id": "eval-review-pw-1",
+    "repo_ref": "web/portal@deadbee",
+    "diff_text": "diff --git a/src/login.tsx b/src/login.tsx\n+ return <button id='signin'>Sign in</button>;\n",
+    "plan_summary": "Test sign-in button.",
+    "loop_number": 1,
+    "generated_files": [
+      {
+        "path": "tests/test_login.py",
+        "content": "from playwright.sync_api import sync_playwright\n\ndef test_example() -> None:\n    assert True\n",
+        "target_type": "web",
+        "rationale": "Login button check."
+      }
+    ],
+    "handoff": {
+      "from_step": "write_tests",
+      "what_was_done": [
+        {
+          "text": "Drafted login test",
+          "source": "git:web/portal@deadbee"
+        }
+      ],
+      "why": [
+        {
+          "text": "Check login flow",
+          "source": "notes/test_conventions.md"
+        }
+      ],
+      "what_is_still_open": []
+    }
+  },
+  "expected": {
+    "approved": false,
+    "must_flag": ["playwright", "assert"]
+  },
+  "baseline_output": {
+    "approved": false,
+    "fix_list": [
+      {
+        "file_path": "tests/test_login.py",
+        "severity": "blocker",
+        "issue": "Imports forbidden Playwright library instead of Selenium.",
+        "suggested_fix": "Replace Playwright with Selenium WebDriverWait."
+      },
+      {
+        "file_path": "tests/test_login.py",
+        "severity": "blocker",
+        "issue": "Contains placeholder test_example and trivial assert True.",
+        "suggested_fix": "Write substantive assertions against the sign-in button."
+      }
+    ],
+    "summary": "Blocked: Playwright is forbidden and test uses placeholder assertions.",
+    "handoff": {
+      "from_step": "review_tests",
+      "what_was_done": [
+        {
+          "text": "Rejected Playwright and placeholder test_example",
+          "source": "review:loop-1"
+        }
+      ],
+      "why": [
+        {
+          "text": "Enforce Selenium-only policy and substantive assertions",
+          "source": "notes/test_conventions.md"
+        }
+      ],
+      "what_is_still_open": []
+    }
+  }
+}

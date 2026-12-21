@@ -4,6 +4,7 @@ Enterprise multi-agent test automation suite orchestrated by **one plain-code La
 
 > Current status: **All 7 stages + Enterprise v2 implemented** (external versioned prompts, multi-product profiles, auto repo/framework detection, independent per-stack test repos with PR publishing, bounded read-only ReAct agents, deterministic Jinja2 QA reports, FastAPI multi-product dashboard, and [GitHub Pages showcase](https://koushiksr.github.io/Quorum_test_mate/)).
 >
+> **Management & Tech Lead master brief:** **[EXECUTIVE_BRIEF.md](EXECUTIVE_BRIEF.md)**
 > Full HLD, LLD, data model, and Mermaid sub-flows: **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 > Focused agent-only orchestration flow ("the brain"): **[AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md)**.
 

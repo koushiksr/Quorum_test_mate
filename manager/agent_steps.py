@@ -45,6 +45,7 @@ from manager.agent_tools import (
     build_reviewer_tools,
     build_writer_tools,
 )
+from manager.context_retriever import retrieve_context_bundle
 from manager.products import ProductProfile
 from manager.prompts import load_prompt
 from manager.steps import placeholder_run_jenkins
@@ -66,6 +67,8 @@ _HARD_BLOCKER_CHECKS = frozenset(
         "stack_matches_target",
         "diff_grounded",
         "handoff_sourced",
+        "no_unfilled_placeholders",
+        "no_hardcoded_secrets",
     }
 )
 
@@ -285,12 +288,18 @@ def live_write_tests(inp: TestWriterAgentInput, runtime: AgentRuntime) -> dict[s
             ],
         },
     }
+    notes_bundle = retrieve_context_bundle(
+        query=f"{inp.repo_ref}\n{inp.diff_text}",
+        notes_map=inp.notes,
+        store=runtime.store,
+        max_chars=6000,
+    )
     user_prompt = prompt.user_template.format(
         run_id=inp.run_id,
         product_summary=_product_summary(runtime),
         repo_ref=inp.repo_ref,
         attempt_number=inp.attempt_number,
-        notes_block=_format_notes(inp.notes),
+        notes_block=notes_bundle.render_notes_block(),
         fix_feedback_block=fix_block,
         diff_text=inp.diff_text,
         output_example_json=json.dumps(output_example, indent=2),
@@ -499,13 +508,20 @@ def live_analyze_failures(inp: FailureAnalystAgentInput, runtime: AgentRuntime) 
             "what_is_still_open": [],
         },
     }
+    notes_bundle = retrieve_context_bundle(
+        query=f"{inp.environment_error or ''}\n{inp.log_excerpt}\n"
+        + " ".join(f.test_id for f in inp.failures),
+        notes_map=inp.notes,
+        store=runtime.store,
+        max_chars=6000,
+    )
     user_prompt = prompt.user_template.format(
         run_id=inp.run_id,
         product_summary=_product_summary(runtime),
         build_number=inp.build_number,
         environment_ok=inp.environment_ok,
         environment_error=inp.environment_error or "none",
-        notes_block=_format_notes(inp.notes),
+        notes_block=notes_bundle.render_notes_block(),
         failures_json=json.dumps([f.model_dump(mode="json") for f in inp.failures], indent=2),
         log_excerpt=inp.log_excerpt,
         handoff_json=inp.handoff.model_dump_json(indent=2),

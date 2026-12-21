@@ -1,0 +1,16 @@
+product_id: dell_windows_template
+display_name: Dell Windows Client (Template)
+description: Reusable onboarding template for Dell Windows desktop clients (e.g., SupportAssist, Command Update, Power Manager) tested via pywinauto on clean Windows Jenkins agents.
+product_type: desktop
+test_stack:
+  - pytest
+  - pywinauto
+repo_ref: main
+repo_url: ""
+tests_repo_url: https://github.com/koushiksr/testmate-tests-windows-desktop
+jenkins_job: dell-windows-client-qa
+jenkins_agent_label: windows-clean-win11
+base_url_env: APP_EXE_PATH
+branch_prefix: testmate/dell-windows
+require_human_approval: true
+owner_team: dell-desktop-qa

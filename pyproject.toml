@@ -31,6 +31,7 @@ testmate-feedback = "runlog.feedback_cli:main"
 testmate-evals = "evals.score:main"
 testmate-webhook = "manager.webhook:main"
 testmate-ui = "ui.app:main"
+testmate-mcp = "mcp_server.server:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -47,12 +48,13 @@ cache-keys = [
     { file = "llm/**/*.py" },
     { file = "manager/**/*.py" },
     { file = "models/**/*.py" },
+    { file = "mcp_server/**/*.py" },
     { file = "runlog/**/*.py" },
     { file = "ui/**/*.py" },
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["agents", "evals", "jenkins", "llm", "manager", "models", "runlog", "ui"]
+packages = ["agents", "evals", "jenkins", "llm", "manager", "mcp_server", "models", "runlog", "ui"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

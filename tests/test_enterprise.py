@@ -456,7 +456,7 @@ def test_fastapi_ui_endpoints_approval_gate_feedback_and_webhook(tmp_path: Path)
     assert client.get("/api/health").json()["status"] == "ok"
     assert len(client.get("/api/products").json()) >= 3
     assert "test_writer" in client.get("/api/prompts").json()
-    assert client.post("/api/evals/mock").json()["passed_cases"] == 3
+    assert client.post("/api/evals/mock").json()["passed_cases"] == 5
 
     # Start a placeholder run that pauses at human approval.
     started = client.post(

@@ -11,11 +11,13 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
 from agents.failure_analyst import FailureAnalystAgentInput, FailureAnalystAgentOutput
+from agents.test_reviewer import TestReviewerAgentInput, TestReviewerAgentOutput
 from agents.test_writer import TestWriterAgentInput, TestWriterAgentOutput
 from manager.agent_steps import (
     AgentRuntime,
     AgentStrategy,
     live_analyze_failures,
+    live_review_tests,
     live_write_tests,
 )
 from manager.notes import load_notes
@@ -89,6 +91,8 @@ def run_evals(
         agent = data["agent"]
         if agent == "test_writer":
             results.append(_score_writer_case(data, mode, active_runtime, notes_map))
+        elif agent == "test_reviewer":
+            results.append(_score_reviewer_case(data, mode, active_runtime, notes_map))
         elif agent == "failure_analyst":
             results.append(_score_analyst_case(data, mode, active_runtime, notes_map))
         else:
@@ -148,6 +152,47 @@ def _score_writer_case(
         agent="test_writer",
         passed=earned == total_checks,
         score=score,
+        details=details,
+    )
+
+
+def _score_reviewer_case(
+    data: dict[str, Any],
+    mode: Literal["mock", "live"],
+    runtime: AgentRuntime,
+    notes_map: dict[str, str],
+) -> CaseScore:
+    inp = TestReviewerAgentInput.model_validate({**data["input"], "notes": notes_map})
+    if mode == "mock":
+        out = TestReviewerAgentOutput.model_validate(data["baseline_output"])
+    else:
+        raw = live_review_tests(inp, runtime)
+        out = TestReviewerAgentOutput.model_validate(raw)
+
+    expected = data["expected"]
+    checks = 2
+    earned = 0
+    details: list[str] = []
+
+    if out.approved == expected["approved"]:
+        earned += 1
+    else:
+        details.append(f"approved={out.approved} (expected {expected['approved']})")
+
+    issue_blob = " ".join(f"{i.issue} {i.suggested_fix}" for i in out.fix_list).lower()
+    missing = [term for term in expected.get("must_flag", []) if term.lower() not in issue_blob]
+    if not missing:
+        earned += 1
+    else:
+        details.append(f"missing flagged terms: {', '.join(missing)}")
+
+    if not details:
+        details.append("all expected reviewer checks passed")
+    return CaseScore(
+        case_id=data["case_id"],
+        agent="test_reviewer",
+        passed=earned == checks,
+        score=round(earned / checks, 4),
         details=details,
     )
 
@@ -235,6 +280,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional product profile ID under products/ to merge product notes.",
     )
+    parser.add_argument(
+        "--min-score",
+        type=float,
+        default=None,
+        help="Optional CI regression gate: exit 1 if average_score is below this threshold.",
+    )
     parser.add_argument("--json", action="store_true", dest="as_json", help="Output JSON report.")
     return parser
 
@@ -253,9 +304,12 @@ def main(argv: list[str] | None = None) -> int:
         product_id=args.product,
     )
 
+    gate_failed = args.min_score is not None and report.average_score < args.min_score
+    passed_ok = report.passed_cases == report.total_cases and not gate_failed
+
     if args.as_json:
         print(report.model_dump_json(indent=2))
-        return 0 if report.passed_cases == report.total_cases else 1
+        return 0 if passed_ok else 1
 
     print(
         f"Evals ({report.mode}): {report.passed_cases}/{report.total_cases} cases passed "
@@ -267,7 +321,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {badge} {case.case_id:<28} ({case.agent}) score={case.score:.2f}")
         for detail in case.details:
             print(f"         - {detail}")
-    return 0 if report.passed_cases == report.total_cases else 1
+    if gate_failed:
+        print(
+            f"Regression gate failed: {report.average_score:.2f} < min_score {args.min_score:.2f}"
+        )
+    return 0 if passed_ok else 1
 
 
 if __name__ == "__main__":

@@ -60,14 +60,14 @@ def test_feedback_cli_records_and_lists_qa_verdicts(
 
 def test_evals_score_passes_all_mock_baseline_cases(capsys: pytest.CaptureFixture[str]) -> None:
     report = run_evals(mode="mock")
-    assert report.total_cases == 3
-    assert report.passed_cases == 3
+    assert report.total_cases == 5
+    assert report.passed_cases == 5
     assert report.average_score == pytest.approx(1.0)
 
-    rc = evals_main(["--mode", "mock"])
+    rc = evals_main(["--mode", "mock", "--min-score", "1.0"])
     assert rc == 0
     out = capsys.readouterr().out
-    assert "Evals (mock): 3/3 cases passed" in out
+    assert "Evals (mock): 5/5 cases passed" in out
     assert "dispatch_email_suppression" in out
     assert "env_install_failure" in out
     assert "flaky_selenium_wait" in out
