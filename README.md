@@ -7,6 +7,20 @@ Enterprise multi-agent test automation suite orchestrated by **one plain-code La
 > Full HLD, LLD, data model, and Mermaid sub-flows: **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 > Focused agent-only orchestration flow ("the brain"): **[AGENT_ORCHESTRATION.md](AGENT_ORCHESTRATION.md)**.
 
+## Meet the Testmate QA Team
+
+Testmate runs like a real-time software QA team coordinated by a **plain-code QA Delivery Manager** (LangGraph `StateGraph`):
+
+| Team Role | Step ID | Responsibility | Engine |
+|---|---|---|---|
+| **QA Delivery Manager** | `manager/` | Coordinates stages in fixed order, enforces contracts, caps rework at 2 rounds | Plain code (not AI) |
+| **Test Author** *(SDET)* | `write_tests` | Reads diff + Team Playbook and writes pytest files + plan | `strong` LLM (ReAct) |
+| **QA Reviewer** *(Senior QA)* | `review_tests` | Reviews tests + 8 automated checks; returns approved or fix list (max 2 rounds) | `strong` LLM (ReAct) |
+| **QA Lead Sign-Off** | approval gate | Optional human green light before tests enter the Test Lab | Human |
+| **Test Lab** *(Build Runner)* | `run_jenkins` | Installs build, runs tests on clean Windows/web agent, reruns failures once | Jenkins (not AI) |
+| **Triage Engineer** *(Defect Triage)* | `analyze_failures` | Groups root causes, separates lab failures from real bugs, flags flaky tests | `strong` LLM (ReAct) |
+| **Release Reporter** | `write_report` | Produces 30-second executive HTML report + JSON drill-down | `cheap` LLM + Jinja2 |
+
 ## Architecture (Single LangGraph `StateGraph`)
 
 ```mermaid

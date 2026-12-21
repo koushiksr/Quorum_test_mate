@@ -11,13 +11,30 @@
 
 **Testmate** is a multi-product, multi-agent test automation platform built around **one plain-code LangGraph `StateGraph` orchestrator** and **four bounded specialist agents**. When code changes in a product repository (or when QA clicks **Start QA Run** in the dashboard), Testmate auto-fetches the latest diff and app framework, drafts pytest tests, reviews them with up to two automated fix loops, optionally pauses for human approval, hands approved tests to Jenkins (or publishes them via PR to an independent framework test repository), classifies environment vs. product vs. flaky failures, and emits an autoescaped HTML + JSON QA report.
 
+### 1.1 Real-Time QA Team Naming Map (Management ↔ Engineering)
+
+Every user-facing view (dashboard, executive report, GitHub Pages showcase, CLI timeline, and docs) uses the same **real-time QA team names** while keeping internal Python/DB IDs stable:
+
+| Team Role (Management View) | Code / Step ID | Layer / Responsibility |
+|---|---|---|
+| **QA Delivery Manager** | `manager/workflow.py` (`StateGraph`) | Plain-code orchestrator moving runs through fixed stages (max 2 rework rounds) |
+| **Test Author** *(SDET)* | `write_tests` (`test_writer`) | Writes pytest modules and plan from diff + Team Playbook |
+| **QA Reviewer** *(Senior QA)* | `review_tests` (`test_reviewer`) | Enforces 8 automated checks + approves or returns fix list |
+| **QA Lead Sign-Off** | Human Approval Gate | Optional browser/CLI green light before tests enter the Test Lab |
+| **Test Lab** *(Build Runner)* | `run_jenkins` (`jenkins/`) | Clean Windows/web Jenkins execution + rerun-once flaky detection |
+| **Triage Engineer** *(Defect Triage)* | `analyze_failures` (`failure_analyst`) | Separates install/lab failures from product bugs and flags flaky tests |
+| **Release Reporter** | `write_report` (`report_writer`) | Executive summary + autoescaped HTML/JSON report |
+| **Team Playbook** | `notes/` + `products/<id>/notes/` | Human-governed Markdown conventions, layouts, known flaky tests |
+| **Audit Log** | `runlog/` + SQLite | Run IDs, step timings, token costs, tags, PR URLs |
+| **Quality Benchmarks** | `evals/` | Golden regression cases for measuring prompt/model upgrades |
+
 ### Non-Negotiable Architectural Rules
 
 | # | Rule | Enforcement Mechanism |
 |---|---|---|
-| 1 | Plain-code orchestrator (no free-form agent chat) | Fixed LangGraph `StateGraph` in `manager/workflow.py` with explicit conditional edges |
-| 2 | Exactly four specialist agents, one job each | `test_writer`, `test_reviewer` (max 2 fix loops), `failure_analyst`, `report_writer` |
-| 3 | Agents never execute tests or shell commands | Read-only `@tool` factories in `manager/agent_tools.py` (AST-only syntax check); only Jenkins runs tests |
+| 1 | Plain-code orchestrator (**QA Delivery Manager**) | Fixed LangGraph `StateGraph` in `manager/workflow.py` with explicit conditional edges |
+| 2 | Exactly four AI team roles, one job each | **Test Author** (`test_writer`), **QA Reviewer** (`test_reviewer`, max 2 fix loops), **Triage Engineer** (`failure_analyst`), **Release Reporter** (`report_writer`) |
+| 3 | AI roles never execute tests or shell commands | Read-only `@tool` factories in `manager/agent_tools.py` (AST-only syntax check); only **Test Lab (Jenkins)** runs tests |
 | 4 | Strict typed contracts at every boundary | Pydantic v2 models with `ConfigDict(extra="forbid")` validated in `manager/validation.py` |
 | 5 | Every run tracked under a unique Run ID | `RunLogStore` protocol + `SqliteRunLogStore` (`runlog/store.py`) recording inputs, outputs, model, tokens, cost, duration, errors, tags, and PR links |
 | 6 | Short sourced handoffs (no raw chat transcripts) | `HandoffNote` requiring `what_was_done` and `why` as `SourcedItem(text, source)` lists |

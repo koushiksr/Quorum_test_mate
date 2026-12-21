@@ -1,132 +1,129 @@
-# Testmate — Agent Orchestration Flow ("The Brain")
+# Testmate — Meet the AI QA Team ("The Brain")
 
-A focused view of **only** the multi-agent orchestration layer — no UI, database, or infrastructure details.
+Instead of explaining Testmate as scripts and graphs, think of it as a **real-time software QA team** where every role has **one clear job, strict rules, and a signed handoff** — and zero endless back-and-forth meetings.
 
-> For full system HLD, LLD, APIs, and schemas, see [ARCHITECTURE.md](ARCHITECTURE.md).
-
----
-
-## 1. The Two-Level Brain
-
-Testmate intentionally splits intelligence into **two bounded layers**:
-
-1. **Outer Brain (Plain-Code Manager — LangGraph `StateGraph`):** Deterministic sequence, strict Pydantic contracts, sourced handoffs, hard review gates, and a maximum of **2 fix loops**. Agents never chat freely with each other.
-2. **Inner Brain (Bounded Read-Only ReAct Loop inside each specialist):** Individual specialists (`test_writer`, `test_reviewer`, `failure_analyst`) may call scoped **read-only** tools (max 8 graph steps) to inspect notes, files, AST syntax, policy, logs, and history before returning one strict JSON object.
+> For technical HLD, LLD, APIs, and database schemas, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 
-## 2. Core Agent Flow
+## 1. The QA Team Roster (Standard Names Used Everywhere)
+
+| Team Role (Management View) | Code / Step ID (Engineering View) | One Job | AI Tier / Engine | Hard Guardrail |
+|---|---|---|---|---|
+| **QA Delivery Manager** | `manager/workflow.py` (`StateGraph`) | Moves every release through fixed stages, enforces contracts, caps rework at 2 rounds | **Plain Code** *(not AI)* | Cannot improvise or skip gates |
+| **Test Author** *(SDET)* | `write_tests` (`test_writer`) | Reads the code change & Team Playbook, writes pytest tests and a short test plan | `strong` LLM *(ReAct)* | Never runs code; never uses Playwright |
+| **QA Reviewer** *(Senior QA)* | `review_tests` (`test_reviewer`) | Reviews tests against standards; approves or sends back a concrete fix list | `strong` LLM *(ReAct)* | Blocked by 8 automated checks; max 2 fix rounds |
+| **QA Lead Sign-Off** | Human Approval Gate | Optional human green light before tests enter the Test Lab | **Human** | Rejects cleanly without touching Jenkins |
+| **Test Lab** *(Build Runner)* | `run_jenkins` (`jenkins/`) | Installs build on clean Windows/web machine, runs tests, reruns failures once | **Jenkins** *(not AI)* | Only role allowed to execute tests |
+| **Triage Engineer** *(Defect Triage)* | `analyze_failures` (`failure_analyst`) | Groups failures by root cause, separates install/lab issues from real bugs, flags flaky tests | `strong` LLM *(ReAct)* | Never drops lab (`environment`) or `flaky` flags |
+| **Release Reporter** | `write_report` (`report_writer`) | Turns triage findings into a 30-second executive HTML report + JSON drill-down | `cheap` LLM + Jinja2 | Never invents numbers or raw HTML |
+
+Supporting team assets:
+- **Team Playbook** (`notes/` + `products/<id>/notes/`) — human-approved rules, layouts, known flaky tests, and past mistakes. The team only reads it.
+- **Audit Log** (`runlog/` + SQLite) — records every role's inputs, outputs, rework round, model cost, duration, tags, and PR link.
+- **Quality Benchmarks** (`evals/`) — scores any prompt or model upgrade against golden past changes before rollout.
+
+---
+
+## 2. How the Team Works Together (The Orchestration Brain)
 
 ```mermaid
 flowchart TD
-    IN["Inputs: Git Diff + Product Profile + Markdown Notes"] --> WT
+    IN["Code Change Arrives (Git Diff + Product Spec + Team Playbook)"] --> WT
 
-    subgraph OUTER["Deterministic LangGraph StateGraph (Plain Code Orchestrator)"]
-        WT["1. Test Writer Agent (strong LLM, ReAct)"]
-        RT["2. Test Reviewer Agent (strong LLM, ReAct + 8-check gate)"]
-        GATE["Human Approval Gate (optional)"]
-        EXEC["3. Execution Boundary (Jenkins only — never an agent)"]
-        FA["4. Failure Analyst Agent (strong LLM, ReAct + hard gates)"]
-        RW["5. Report Writer Agent (cheap LLM, single-shot summary + Jinja2)"]
-        STOP["Halt & Mark Downstream Skipped"]
+    subgraph MGR["QA Delivery Manager (Deterministic LangGraph StateGraph)"]
+        WT["1. Test Author (write_tests — strong LLM)"]
+        RT["2. QA Reviewer (review_tests — strong LLM + 8 checks)"]
+        LEAD["QA Lead Sign-Off (optional human approval)"]
+        LAB["3. Test Lab (run_jenkins — Jenkins only)"]
+        TRI["4. Triage Engineer (analyze_failures — strong LLM)"]
+        REP["5. Release Reporter (write_report — cheap LLM + Jinja2)"]
+        HALT["Stop & Mark Remaining Steps Skipped"]
     end
 
-    WT -->|"TestWriterAgentOutput + HandoffNote"| RT
-    RT -->|"Rejected & loop < 2 (structured fix_list)"| WT
-    RT -->|"Rejected after 2 fix loops OR schema error"| STOP
-    RT -->|"Approved"| GATE
-    GATE -->|"Rejected"| STOP
-    GATE -->|"Approved"| EXEC
-    EXEC -->|"JenkinsRunOutput (env vs test + rerun once)"| FA
-    FA -->|"FailureAnalystAgentOutput (root causes + flaky list)"| RW
-    RW --> OUT["Outputs: HTML QA Report + JSON Drill-Down"]
+    WT -->|"Tests + plan + Handoff Card"| RT
+    RT -->|"Fix list (round 1 or 2)"| WT
+    RT -->|"Still failing after 2 fix rounds"| HALT
+    RT -->|"Approved"| LEAD
+    LEAD -->|"Rejected"| HALT
+    LEAD -->|"Green light"| LAB
+    LAB -->|"Build results + rerun once"| TRI
+    TRI -->|"Root-cause groups + flaky flags"| REP
+    REP --> OUT["Executive HTML Report + Drill-Down JSON"]
 ```
 
 ---
 
-## 3. Inside One Specialist (Inner ReAct Loop + Safe Fallback)
+## 3. How Each Specialist Thinks Internally (Bounded ReAct Loop)
+
+Each AI role (`Test Author`, `QA Reviewer`, `Triage Engineer`) can check facts using **read-only tools** (up to 8 steps) before submitting its final structured deliverable:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> ReceiveContract
-    ReceiveContract --> ReadOnlyReAct: "strategy = auto | react"
-    ReceiveContract --> StructuredJSON: "strategy = single_shot"
+    [*] --> ReadAssignment
+    ReadAssignment --> CheckFactsLoop: "strategy = auto | react"
+    ReadAssignment --> WriteDeliverable: "strategy = single_shot"
 
-    state ReadOnlyReAct {
-        [*] --> Think
-        Think --> CallTool: "emit tool_call"
-        CallTool --> Think: "return read-only observation"
-        Think --> Validate: "final JSON (max 8 steps)"
+    state CheckFactsLoop {
+        [*] --> Reason
+        Reason --> ReadOnlyTool: "inspect notes, repo, AST, logs, history"
+        ReadOnlyTool --> Reason: "observation"
+        Reason --> ValidateOutput: "submit final JSON (max 8 steps)"
     }
 
-    Validate --> EmitOutput: "passes Pydantic schema"
-    Validate --> AutoFallback: "error & strategy = auto"
-    Validate --> FailStep: "error & strategy = react"
+    ValidateOutput --> Complete: "passes strict Pydantic contract"
+    ValidateOutput --> SafeFallback: "error & strategy = auto"
+    ValidateOutput --> StopWithError: "error & strategy = react"
 
-    AutoFallback --> StructuredJSON: "pass tool findings + strict json_schema"
-    StructuredJSON --> EmitOutput: "passes Pydantic schema"
-    StructuredJSON --> FailStep: "invalid JSON / schema violation"
+    SafeFallback --> WriteDeliverable: "carry findings + enforce JSON schema"
+    WriteDeliverable --> Complete: "passes strict Pydantic contract"
+    WriteDeliverable --> StopWithError: "invalid JSON / contract error"
 
-    EmitOutput --> [*]
-    FailStep --> [*]
+    Complete --> [*]
+    StopWithError --> [*]
 ```
 
 ---
 
-## 4. What Each Agent Sees, Uses, and Owns
+## 4. Team Handoff Cards (Zero Raw Chat Transcripts)
 
-| Agent | Role (One Job Only) | Model Tier | Read-Only Tools | Cannot Do |
-|---|---|---|---|---|
-| **Test Writer** | Read diff + product notes → write pytest modules & plan | `strong` | `read_product_notes`, `read_repo_file`, `search_repo`, `validate_pytest_syntax`, `check_test_policy` | Cannot run pytest, shell commands, or use Playwright |
-| **Test Reviewer** | Approve tests or return concrete blocker/warning fix list | `strong` | `read_product_notes`, `read_repo_file`, `run_writer_scorecard` | Cannot edit files or bypass the 8-check deterministic gate |
-| **Failure Analyst** | Group Jenkins failures by root cause & flag flaky/env issues | `strong` | `read_product_notes`, `query_past_runs`, `search_jenkins_log` | Cannot rerun tests or drop `environment` / `flaky` groups |
-| **Report Writer** | Turn analyst groups into a concise QA summary + actions | `cheap` | *(none — single-shot JSON)* | Cannot invent failures or inject raw HTML (Jinja2 autoescapes) |
-
----
-
-## 5. Structured Handoffs (No Chat Transcripts)
-
-Every hop between nodes passes a compact, validated **`HandoffNote`** instead of conversation history:
+Instead of passing noisy meeting transcripts from role to role, every handoff is a **short, sourced Handoff Card** (`HandoffNote`):
 
 ```mermaid
 sequenceDiagram
-    participant Manager as LangGraph Manager
-    participant Writer as Test Writer
-    participant Reviewer as Test Reviewer
-    participant Jenkins as Jenkins Runner
-    participant Analyst as Failure Analyst
-    participant Reporter as Report Writer
+    participant M as QA Delivery Manager
+    participant A as Test Author
+    participant R as QA Reviewer
+    participant L as Test Lab (Jenkins)
+    participant T as Triage Engineer
+    participant P as Release Reporter
 
-    Manager->>Writer: diff + notes + fix_list (if retry)
-    Writer-->>Manager: files + plan + HandoffNote(from_step="write_tests")
-    Manager->>Reviewer: files + diff + notes + previous HandoffNote
-    Reviewer-->>Manager: approved/fix_list + HandoffNote(from_step="review_tests")
+    M->>A: Change diff + Team Playbook + fix list (if rework)
+    A-->>M: Test files + Handoff Card (what, why, open items + sources)
+    M->>R: Test files + diff + Playbook + Handoff Card
+    R-->>M: Approved or Fix List + Handoff Card
 
-    alt rejected and loops < 2
-        Manager->>Writer: loop back with fix_list only (no raw transcript)
-    else approved
-        Manager->>Jenkins: approved test files
-        Jenkins-->>Manager: build results + rerun outcomes + HandoffNote
-        Manager->>Analyst: failures + log excerpt + notes + HandoffNote
-        Analyst-->>Manager: failure_groups + flaky_tests + HandoffNote
-        Manager->>Reporter: groups + counts + HandoffNote
-        Reporter-->>Manager: report_summary + recommended_actions + HandoffNote
+    alt Needs rework (max 2 rounds)
+        M->>A: Fix list only (no chat history bloat)
+    else Approved (+ optional QA Lead Sign-Off)
+        M->>L: Approved tests
+        L-->>M: Results + rerun-once flaky check + Handoff Card
+        M->>T: Failures + console logs + Playbook + Handoff Card
+        T-->>M: Root-cause groups + flaky list + Handoff Card
+        M->>P: Triage summary + counts + Handoff Card
+        P-->>M: Executive HTML report + JSON drill-down
     end
 ```
 
-Every `HandoffNote` carries only three fields, each tied to a concrete source:
-- `what_was_done`: `[{text, source}]`
-- `why`: `[{text, source}]`
-- `what_is_still_open`: `[{text, source}]`
-
 ---
 
-## 6. Why This Beats Free-Form Multi-Agent Chat
+## 5. Management Talking Points (Why This Model Works)
 
-| Property | Free-Form Agent Chat | Testmate's Two-Level Brain |
+| Concern | Unstructured AI Agents | Testmate's QA Team Model |
 |---|---|---|
-| Infinite loops | Possible | **Impossible** — hard cap of 2 fix loops & 8 ReAct steps |
-| Silent hallucinations | Common | **Blocked** — strict Pydantic contracts + deterministic gates |
-| Agents running unsafe code | Risky | **Blocked** — zero shell/exec tools; only Jenkins runs tests |
-| Token cost & auditability | Bloats with transcripts | **Bounded** — compact sourced `HandoffNote` per step |
-| Model switching | Fragile prompts | **Swappable** — external `prompts/<agent>/v*.md` + `LLMClient` |
+| **Runaway cost / infinite loops** | Agents debate forever | **Capped** — max 2 review rounds & max 8 tool checks per role |
+| **Accountability** | Who decided what? | **Full Audit Log** — every step, cost, rework round, and source recorded |
+| **Safety** | AI running untrusted code | **Strict separation** — AI writes & reviews; only **Test Lab (Jenkins)** executes |
+| **Reliability** | Weak/flaky outputs slip through | **Deterministic gates** — Pydantic contracts + 8-check scorecard + env/flaky rules |
+| **Vendor lock-in** | Tied to one provider | **Swappable engine** — move between Ollama, OpenAI, Anthropic, or Gemini via `.env` |
+| **Multi-product scale** | Hardcoded per team | **Shared team, pluggable Product Specs** — works across desktop, web, and API products |

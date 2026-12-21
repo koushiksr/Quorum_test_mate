@@ -6,6 +6,14 @@ import json
 
 from models.runlog import RunDetail, RunRecord, StepRecord, StepStatus
 
+_ROLE_LABELS: dict[str, str] = {
+    "write_tests": "Test Author",
+    "review_tests": "QA Reviewer",
+    "run_jenkins": "Test Lab",
+    "analyze_failures": "Triage Engineer",
+    "write_report": "Release Reporter",
+}
+
 _BADGES: dict[StepStatus, str] = {
     StepStatus.PASSED: "[PASS]",
     StepStatus.FAILED: "[FAIL]",
@@ -61,11 +69,13 @@ def format_run_list(runs: list[RunRecord]) -> str:
 
 def _format_step(step: StepRecord, *, verbose: bool) -> list[str]:
     badge = _BADGES[step.status]
+    role = _ROLE_LABELS.get(step.step_name)
+    role_tag = f" [{role}]" if role else ""
     model_label = step.model_used or "none"
     tokens = step.input_tokens + step.output_tokens
     lines = [
         (
-            f"  {badge} {step.step_order}. {step.step_name:<18} "
+            f"  {badge} {step.step_order}. {step.step_name:<18}{role_tag} "
             f"{step.duration_ms:>7.2f} ms | model={model_label} | "
             f"tokens={tokens} (${step.token_cost:.4f})"
         )

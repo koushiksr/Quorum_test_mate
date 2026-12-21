@@ -143,8 +143,8 @@
 <body>
   <header>
     <div>
-      <h1>Testmate Enterprise</h1>
-      <div class="sub">LangGraph Multi-Agent QA Orchestrator &middot; Bounded ReAct Specialists &middot; Independent Test Repos</div>
+      <h1>Testmate Enterprise — AI QA Team</h1>
+      <div class="sub">QA Delivery Manager &middot; Test Author &middot; QA Reviewer &middot; Test Lab (Jenkins) &middot; Triage Engineer &middot; Release Reporter</div>
     </div>
     <div class="hdr-badges">
       <span class="hdr-pill showcase">GitHub Pages Showcase</span>
@@ -190,6 +190,16 @@
       </div>
 
       <div class="card">
+        <h2>Meet the QA Team</h2>
+        <div class="repo-item"><strong>QA Delivery Manager</strong><div class="hint">Plain-code orchestrator (LangGraph). Fixed stages, max 2 rework rounds.</div></div>
+        <div class="repo-item"><strong>1. Test Author</strong> (<code>write_tests</code>)<div class="hint">Writes pytest suites &amp; plan from code diff + Team Playbook.</div></div>
+        <div class="repo-item"><strong>2. QA Reviewer</strong> (<code>review_tests</code>)<div class="hint">Runs 8 quality checks + review; approves or returns fix list.</div></div>
+        <div class="repo-item"><strong>3. Test Lab</strong> (<code>run_jenkins</code>)<div class="hint">Only role that executes tests (Jenkins); reruns failures once.</div></div>
+        <div class="repo-item"><strong>4. Triage Engineer</strong> (<code>analyze_failures</code>)<div class="hint">Groups root causes; separates lab failures from real bugs &amp; flaky tests.</div></div>
+        <div class="repo-item"><strong>5. Release Reporter</strong> (<code>write_report</code>)<div class="hint">Produces executive HTML report &amp; JSON drill-down for manual QA.</div></div>
+      </div>
+
+      <div class="card">
         <h2>Independent Test Repos (PR Targets)</h2>
         <div id="test-repos-list"></div>
       </div>
@@ -204,7 +214,7 @@ uv run testmate-ui --host 127.0.0.1 --port 8000 --allow-unsigned</pre>
 
     <section>
       <div class="card">
-        <h2>Snapshot Runs (from SQLite RunLog)</h2>
+        <h2>Audit Log — Snapshot Runs (from SQLite)</h2>
         <div class="pills" id="tag-filters" style="margin-bottom:10px;"></div>
         <div style="overflow-x:auto;">
           <table>
@@ -223,10 +233,10 @@ uv run testmate-ui --host 127.0.0.1 --port 8000 --allow-unsigned</pre>
         </h2>
         <div id="detail-meta" class="hint" style="margin-bottom:10px;"></div>
         <div class="pills" id="detail-tags" style="margin-bottom:12px;"></div>
-        <h3 style="font-size:13.5px;margin:8px 0;">LangGraph Step Timeline</h3>
+        <h3 style="font-size:13.5px;margin:8px 0;">QA Delivery Manager — Team Timeline</h3>
         <div id="steps-container"></div>
         <div id="trace-section" class="hidden" style="margin-top:14px;">
-          <h3 style="font-size:13.5px;margin:0 0 6px;">ReAct Read-Only Tool Trace</h3>
+          <h3 style="font-size:13.5px;margin:0 0 6px;">Team Fact-Check Activity (Read-Only Tools)</h3>
           <div class="trace-box" id="trace-box"></div>
         </div>
       </div>
@@ -239,6 +249,14 @@ uv run testmate-ui --host 127.0.0.1 --port 8000 --allow-unsigned</pre>
     let selectedRunId = null;
 
     const el = (id) => document.getElementById(id);
+    const ROLE_LABELS = {
+      write_tests: "Test Author (SDET)",
+      review_tests: "QA Reviewer (Senior QA)",
+      run_jenkins: "Test Lab (Jenkins)",
+      analyze_failures: "Triage Engineer",
+      write_report: "Release Reporter",
+    };
+    const roleLabel = (step) => ROLE_LABELS[step] ? `${ROLE_LABELS[step]} (${step})` : step;
     function makeEl(tag, attrs = {}, text = "") {
       const node = document.createElement(tag);
       for (const [k, v] of Object.entries(attrs)) {
@@ -429,7 +447,7 @@ uv run testmate-ui --host 127.0.0.1 --port 8000 --allow-unsigned</pre>
       for (const s of (r.steps || [])) {
         const box = makeEl("div", { class: "step-item" });
         const head = makeEl("div", { class: "step-head" });
-        head.appendChild(makeEl("strong", {}, `${s.step_order}. ${s.step_name}`));
+        head.appendChild(makeEl("strong", {}, `${s.step_order}. ${roleLabel(s.step_name)}`));
         head.appendChild(makeEl("span", { class: badgeClass(s.status) }, s.status));
         box.appendChild(head);
         box.appendChild(makeEl("div", { class: "step-meta" }, `model=${s.model_used} · tokens=${s.input_tokens + s.output_tokens} ($${Number(s.token_cost).toFixed(4)}) · ${s.duration_ms} ms`));
@@ -442,7 +460,7 @@ uv run testmate-ui --host 127.0.0.1 --port 8000 --allow-unsigned</pre>
       const tb = el("trace-box");
       tb.innerHTML = "";
       for (const item of tr) {
-        tb.appendChild(makeEl("div", { class: "trace-line" }, `[${item.agent}] ${item.tool}(${item.input}) => ${item.preview}`));
+        tb.appendChild(makeEl("div", { class: "trace-line" }, `[${ROLE_LABELS[item.agent] || item.agent}] ${item.tool}(${item.input}) => ${item.preview}`));
       }
     }
 

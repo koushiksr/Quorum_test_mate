@@ -160,8 +160,8 @@
 <body>
   <header>
     <div>
-      <h1>Testmate Enterprise</h1>
-      <div class="sub">Pick a product or repo URL — Testmate auto-detects the framework, latest commit, and diff</div>
+      <h1>Testmate Enterprise — AI QA Team</h1>
+      <div class="sub">QA Delivery Manager &middot; Test Author &middot; QA Reviewer &middot; Test Lab (Jenkins) &middot; Triage Engineer &middot; Release Reporter</div>
     </div>
     <div class="hdr-badges">
       <span class="hdr-pill" id="hdr-products">Products: ...</span>
@@ -219,8 +219,8 @@
           <div id="llm-offline-warn" class="warn-box hidden"></div>
 
           <div class="btn-row">
-            <button type="submit" class="btn-primary">Start QA Run</button>
-            <button type="button" class="btn-secondary" id="btn-evals">Mock Evals</button>
+            <button type="submit" class="btn-primary">Start QA Team Run</button>
+            <button type="button" class="btn-secondary" id="btn-evals">Quality Benchmarks</button>
           </div>
           <div class="status-msg" id="form-status"></div>
 
@@ -266,7 +266,7 @@
 
             <label class="chk">
               <input type="checkbox" id="require-approval" />
-              Pause for human approval before Jenkins runs
+              Require QA Lead Sign-Off before Test Lab (Jenkins) runs
             </label>
             <label class="chk">
               <input type="checkbox" id="auto-publish-pr" />
@@ -281,7 +281,7 @@
     <section>
       <div class="card">
         <h2>
-          Recent Runs
+          Audit Log — Recent Runs
           <button type="button" class="btn-secondary btn-sm" id="btn-refresh">Refresh</button>
         </h2>
         <div class="pills" id="tag-filters" style="margin-bottom:10px;"></div>
@@ -305,10 +305,10 @@
 
         <div id="approval-banner" class="approval-banner hidden">
           <div>
-            <strong>Human approval required:</strong> Test Reviewer approved the generated pytest files. Proceed to Jenkins?
+            <strong>QA Lead Sign-Off required:</strong> QA Reviewer approved the automated pytest files. Send them to the Test Lab (Jenkins)?
           </div>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn-ok" id="btn-approve">Approve</button>
+            <button type="button" class="btn-ok" id="btn-approve">Approve &amp; Run Lab</button>
             <button type="button" class="btn-bad" id="btn-reject">Reject</button>
           </div>
         </div>
@@ -321,11 +321,11 @@
           <span id="publish-status" class="hint"></span>
         </div>
 
-        <h3 style="font-size:13.5px;margin:12px 0 8px;">LangGraph Step Timeline</h3>
+        <h3 style="font-size:13.5px;margin:12px 0 8px;">QA Delivery Manager — Team Timeline</h3>
         <div id="steps-container"></div>
 
         <div id="trace-section" class="hidden" style="margin-top:14px;">
-          <h3 style="font-size:13.5px;margin:0 0 6px;">ReAct Read-Only Tool Trace</h3>
+          <h3 style="font-size:13.5px;margin:0 0 6px;">Team Fact-Check Activity (Read-Only Tools)</h3>
           <div class="trace-box" id="trace-box"></div>
         </div>
 
@@ -373,6 +373,14 @@
     let pollTimer = null;
 
     const el = (id) => document.getElementById(id);
+    const ROLE_LABELS = {
+      write_tests: "Test Author (SDET)",
+      review_tests: "QA Reviewer (Senior QA)",
+      run_jenkins: "Test Lab (Jenkins)",
+      analyze_failures: "Triage Engineer",
+      write_report: "Release Reporter",
+    };
+    const roleLabel = (step) => ROLE_LABELS[step] ? `${ROLE_LABELS[step]} (${step})` : step;
 
     function makeEl(tag, attrs = {}, text = "") {
       const node = document.createElement(tag);
@@ -638,7 +646,7 @@
         const box = makeEl("div", { class: "step-item" });
         const head = makeEl("div", { class: "step-head" });
         const left = makeEl("div");
-        left.appendChild(makeEl("strong", {}, `${s.step_order}. ${s.step_name}`));
+        left.appendChild(makeEl("strong", {}, `${s.step_order}. ${roleLabel(s.step_name)}`));
         head.appendChild(left);
         head.appendChild(makeEl("span", { class: badgeClass(s.status) }, s.status));
         box.appendChild(head);
@@ -657,7 +665,7 @@
       el("trace-section").classList.toggle("hidden", trace.length === 0);
       const tb = el("div");
       for (const t of trace) {
-        tb.appendChild(makeEl("div", { class: "trace-line" }, `[${t.agent}] ${t.tool}(${t.input}) => ${t.preview}`));
+        tb.appendChild(makeEl("div", { class: "trace-line" }, `[${ROLE_LABELS[t.agent] || t.agent}] ${t.tool}(${t.input}) => ${t.preview}`));
       }
       el("trace-box").innerHTML = "";
       el("trace-box").appendChild(tb);
