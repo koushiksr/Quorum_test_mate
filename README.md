@@ -3,6 +3,8 @@
 Enterprise multi-agent test automation suite orchestrated by **one plain-code LangGraph `StateGraph`** with bounded review/fix loops, Jenkins execution, flaky rerun detection, QA feedback verdicts, golden evals, and a Git webhook trigger.
 
 > Current status: **All 7 stages + Enterprise v2 implemented** (external versioned prompts, multi-product profiles, auto repo/framework detection, independent per-stack test repos with PR publishing, bounded read-only ReAct agents, deterministic Jinja2 QA reports, FastAPI multi-product dashboard, and [GitHub Pages showcase](https://koushiksr.github.io/Quorum_test_mate/)).
+>
+> Full HLD, LLD, data model, and Mermaid sub-flows: **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ## Architecture (Single LangGraph `StateGraph`)
 

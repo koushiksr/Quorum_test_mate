@@ -71,11 +71,13 @@ def get_llm_config(tier: ModelTier = "strong", *, load_env: bool = True) -> LLMC
 def create_llm_client(
     tier: ModelTier = "strong",
     *,
+    model: str | None = None,
     load_env: bool = True,
     http_client: httpx.Client | None = None,
 ) -> LLMClient:
     """Instantiate the configured LLM adapter for the requested model tier."""
     cfg = get_llm_config(tier=tier, load_env=load_env)
+    chosen_model = (model or "").strip() or cfg.model
     api_key = _resolve_api_key(cfg.provider)
 
     if cfg.provider == "openai":
@@ -85,7 +87,7 @@ def create_llm_client(
                 "unless LLM_BASE_URL points to an unauthenticated internal endpoint."
             )
         return OpenAIAdapter(
-            model=cfg.model,
+            model=chosen_model,
             api_key=api_key,
             base_url=cfg.base_url,
             timeout_seconds=cfg.timeout_seconds,
@@ -100,7 +102,7 @@ def create_llm_client(
 
     if cfg.provider == "anthropic":
         return AnthropicAdapter(
-            model=cfg.model,
+            model=chosen_model,
             api_key=api_key,
             base_url=cfg.base_url,
             timeout_seconds=cfg.timeout_seconds,
@@ -110,7 +112,7 @@ def create_llm_client(
         )
 
     return GeminiAdapter(
-        model=cfg.model,
+        model=chosen_model,
         api_key=api_key,
         base_url=cfg.base_url,
         timeout_seconds=cfg.timeout_seconds,
