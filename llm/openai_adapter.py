@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
+from uuid import uuid4
 
 import httpx
 
-from llm.base import LLMError, LLMRequest, LLMResponse, compute_token_cost
+from llm.base import (
+    LLMError,
+    LLMRequest,
+    LLMResponse,
+    LLMToolTurn,
+    ToolCallRequest,
+    compute_token_cost,
+)
 
 _DEFAULT_BASE_URL = "https://api.openai.com/v1"
 
@@ -33,13 +42,14 @@ class OpenAIAdapter:
         self.output_cost_per_1m = output_cost_per_1m
         self._http_client = http_client
 
-    def generate(self, request: LLMRequest) -> LLMResponse:
-        """Send a chat completion request and return text with usage metadata."""
-        url = f"{self.base_url}/chat/completions"
+    def _headers(self) -> dict[str, str]:
         headers: dict[str, str] = {"Content-Type": "application/json"}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
+        return headers
 
+    def generate(self, request: LLMRequest) -> LLMResponse:
+        """Send a chat completion request and return text with usage metadata."""
         payload: dict[str, Any] = {
             "model": self.model,
             "temperature": request.temperature,
@@ -59,8 +69,8 @@ class OpenAIAdapter:
             }
 
         data = _post_json(
-            url=url,
-            headers=headers,
+            url=f"{self.base_url}/chat/completions",
+            headers=self._headers(),
             payload=payload,
             timeout_seconds=self.timeout_seconds,
             provider="openai",
@@ -81,6 +91,69 @@ class OpenAIAdapter:
         out_tok = int(usage.get("completion_tokens") or 0)
         return LLMResponse(
             content=content,
+            model_used=str(data.get("model") or self.model),
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            token_cost=compute_token_cost(
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                input_cost_per_1m=self.input_cost_per_1m,
+                output_cost_per_1m=self.output_cost_per_1m,
+            ),
+        )
+
+    def generate_with_tools(
+        self,
+        *,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> LLMToolTurn:
+        """Send one OpenAI-format tool-calling chat turn for ReAct agents."""
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "temperature": temperature,
+            "messages": messages,
+        }
+        if tools:
+            payload["tools"] = tools
+
+        data = _post_json(
+            url=f"{self.base_url}/chat/completions",
+            headers=self._headers(),
+            payload=payload,
+            timeout_seconds=self.timeout_seconds,
+            provider="openai",
+            model=self.model,
+            http_client=self._http_client,
+        )
+        try:
+            message = data["choices"][0]["message"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise LLMError(f"openai/{self.model} returned unexpected tool payload: {exc}") from exc
+
+        parsed_calls: list[ToolCallRequest] = []
+        for raw_call in message.get("tool_calls") or []:
+            fn = raw_call.get("function") or {}
+            raw_args = fn.get("arguments") or "{}"
+            try:
+                args = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
+            except (ValueError, TypeError):
+                args = {}
+            parsed_calls.append(
+                ToolCallRequest(
+                    id=str(raw_call.get("id") or f"call_{uuid4().hex[:8]}"),
+                    name=str(fn.get("name") or ""),
+                    args=args if isinstance(args, dict) else {},
+                )
+            )
+
+        usage = data.get("usage") or {}
+        in_tok = int(usage.get("prompt_tokens") or 0)
+        out_tok = int(usage.get("completion_tokens") or 0)
+        return LLMToolTurn(
+            content=str(message.get("content") or ""),
+            tool_calls=parsed_calls,
             model_used=str(data.get("model") or self.model),
             input_tokens=in_tok,
             output_tokens=out_tok,

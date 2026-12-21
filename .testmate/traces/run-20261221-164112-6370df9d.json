@@ -1,0 +1,8 @@
+[
+  {
+    "agent": "write_tests",
+    "tool": "system:fallback",
+    "input": "react->single_shot (tools_unsupported)",
+    "preview": "Single-shot test double does not support tools."
+  }
+]

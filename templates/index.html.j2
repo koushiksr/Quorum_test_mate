@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Testmate Enterprise — Zero-Config Multi-Product QA</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --bad-bg: #fee2e2;
+      --bad-ink: #991b1b;
+      --warn-bg: #fef3c7;
+      --warn-ink: #92400e;
+      --skip-bg: #e2e8f0;
+      --skip-ink: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 15px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--primary);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+    header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .hdr-badges { display: flex; gap: 8px; align-items: center; font-size: 12px; flex-wrap: wrap; }
+    .hdr-pill { background: #1e293b; border: 1px solid #334155; padding: 4px 10px; border-radius: 999px; color: #e2e8f0; }
+    .hdr-pill.online { border-color: #16a34a; color: #bbf7d0; }
+    .hdr-pill.offline { border-color: #dc2626; color: #fecaca; }
+    .layout {
+      max-width: 1360px;
+      margin: 22px auto;
+      padding: 0 20px 32px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin: 10px 0 4px; }
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .chk { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; color: #334155; }
+    .chk input { width: auto; }
+    .btn-row { display: flex; gap: 10px; margin-top: 14px; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; flex: 1; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #e2e8f0; color: #0f172a; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-ok { background: #16a34a; color: #fff; }
+    .btn-bad { background: #dc2626; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .context-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .ctx-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 8px; }
+    .ctx-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 8px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: #dbeafe; color: #1e40af; }
+    .pill.stack { background: #dcfce7; color: #166534; }
+    .pill.warn { background: #fef3c7; color: #92400e; }
+    .warn-box { font-size: 12px; background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
+    .commit-line { font-size: 12.5px; color: var(--ink); margin-top: 3px; word-break: break-word; }
+    .diff-preview { max-height: 150px; overflow: auto; background: #0f172a; color: #e2e8f0; border-radius: 6px; padding: 8px; font-family: ui-monospace, monospace; font-size: 11px; white-space: pre-wrap; margin-top: 6px; }
+    details.advanced { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+    details.advanced summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: #475569; user-select: none; }
+    .inline-input-row { display: flex; gap: 8px; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8fafc; }
+    tr.run-row { cursor: pointer; }
+    tr.run-row:hover { background: #f8fafc; }
+    tr.run-row.selected { background: #eff6ff; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .b-passed { background: var(--ok-bg); color: var(--ok-ink); }
+    .b-failed { background: var(--bad-bg); color: var(--bad-ink); }
+    .b-running, .b-pending, .b-starting { background: var(--warn-bg); color: var(--warn-ink); }
+    .b-skipped { background: var(--skip-bg); color: var(--skip-ink); }
+    .approval-banner {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .step-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #fcfdff; }
+    .step-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+    .step-meta { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .step-err { font-size: 12px; color: var(--bad-ink); background: #fef2f2; padding: 6px 8px; border-radius: 6px; margin-top: 6px; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+    .trace-box { max-height: 220px; overflow: auto; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 11.5px; }
+    .trace-line { margin-bottom: 6px; border-bottom: 1px solid #1e293b; padding-bottom: 6px; }
+    .report-links { display: flex; gap: 10px; margin: 10px 0; }
+    .report-links a { font-size: 12.5px; font-weight: 600; color: var(--primary); text-decoration: none; }
+    .report-links a:hover { text-decoration: underline; }
+    iframe.report-frame { width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+    .eval-summary { font-size: 12.5px; margin-top: 10px; padding: 10px; border-radius: 8px; background: #f8fafc; border: 1px solid var(--border); }
+    .status-msg { font-size: 12px; margin-top: 8px; color: var(--primary); }
+    .hidden { display: none; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Testmate Enterprise</h1>
+      <div class="sub">Pick a product or repo URL — Testmate auto-detects the framework, latest commit, and diff</div>
+    </div>
+    <div class="hdr-badges">
+      <span class="hdr-pill" id="hdr-products">Products: ...</span>
+      <span class="hdr-pill" id="hdr-llm">LLM: checking...</span>
+      <span class="hdr-pill" id="hdr-jenkins">Jenkins: ...</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="card">
+        <h2>Run Automated QA</h2>
+        <form id="run-form">
+          <label for="product-select">Select Product</label>
+          <select id="product-select"></select>
+
+          <div id="custom-repo-box" class="hidden" style="margin-top:8px;">
+            <label for="repo-url">GitHub Repo URL or Local Repo Path</label>
+            <div class="inline-input-row">
+              <input type="text" id="repo-url" placeholder="https://github.com/org/repo or /path/to/repo" />
+              <button type="button" class="btn-secondary btn-sm" id="btn-detect">Detect</button>
+            </div>
+          </div>
+
+          <div class="context-card" id="context-card">
+            <div class="ctx-head">
+              <span>Auto-Detected Project Context</span>
+              <button type="button" class="btn-secondary btn-sm" id="btn-refetch">Refresh</button>
+            </div>
+            <div id="ctx-status" class="hint">Fetching framework and latest commit...</div>
+
+            <div id="ctx-body" class="hidden">
+              <div class="ctx-label">Detected App Framework</div>
+              <div class="pills" id="ctx-frameworks"></div>
+
+              <div class="ctx-label">Testmate Stack &amp; Tags</div>
+              <div class="pills" id="ctx-stack"></div>
+
+              <div class="ctx-label">Independent Destination Test Repo (PR target)</div>
+              <div class="commit-line"><code id="ctx-dest-repo">-</code></div>
+
+              <div class="ctx-label">Latest Change</div>
+              <div class="commit-line" id="ctx-commit"></div>
+              <div class="hint" id="ctx-files"></div>
+
+              <details id="ctx-diff-wrap" class="hidden" style="margin-top:8px;">
+                <summary class="hint" style="cursor:pointer;font-weight:600;">Preview fetched diff</summary>
+                <div class="diff-preview" id="ctx-diff"></div>
+              </details>
+
+              <div id="ctx-warnings"></div>
+            </div>
+          </div>
+
+          <div id="llm-offline-warn" class="warn-box hidden"></div>
+
+          <div class="btn-row">
+            <button type="submit" class="btn-primary">Start QA Run</button>
+            <button type="button" class="btn-secondary" id="btn-evals">Mock Evals</button>
+          </div>
+          <div class="status-msg" id="form-status"></div>
+
+          <details class="advanced">
+            <summary>Advanced Overrides (Optional)</summary>
+            <div class="row2" style="margin-top:8px;">
+              <div>
+                <label for="mode-select">Execution Mode</label>
+                <select id="mode-select">
+                  <option value="live">live (LLM agents)</option>
+                  <option value="placeholder">placeholder (dry-run)</option>
+                </select>
+              </div>
+              <div>
+                <label for="strategy-select">Agent Strategy</label>
+                <select id="strategy-select">
+                  <option value="auto">auto (ReAct + fallback)</option>
+                  <option value="react">react (strict tool loop)</option>
+                  <option value="single_shot">single_shot (fast)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row2">
+              <div>
+                <label for="prompt-version">Prompt Version</label>
+                <select id="prompt-version"><option value="latest">latest</option></select>
+              </div>
+              <div>
+                <label for="strong-model">Model Override</label>
+                <input type="text" id="strong-model" placeholder="(env default)" />
+              </div>
+            </div>
+
+            <label for="repo-ref">Override Git Ref</label>
+            <input type="text" id="repo-ref" placeholder="(auto-fetched from repo)" />
+
+            <label for="diff-file">Upload .diff Override</label>
+            <input type="file" id="diff-file" accept=".diff,.patch,.txt" />
+
+            <label for="diff-text">Manual Diff Override</label>
+            <textarea id="diff-text" rows="4" placeholder="Leave blank to auto-fetch latest commit diff"></textarea>
+
+            <label class="chk">
+              <input type="checkbox" id="require-approval" />
+              Pause for human approval before Jenkins runs
+            </label>
+            <label class="chk">
+              <input type="checkbox" id="auto-publish-pr" />
+              Auto-push approved tests as a PR to the framework test repo
+            </label>
+          </details>
+        </form>
+        <div id="eval-output" class="eval-summary hidden"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>
+          Recent Runs
+          <button type="button" class="btn-secondary btn-sm" id="btn-refresh">Refresh</button>
+        </h2>
+        <div class="pills" id="tag-filters" style="margin-bottom:10px;"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Run ID</th><th>Product / Tags</th><th>Status</th><th>Test Repo / PR</th><th>Ref</th><th>Duration</th></tr>
+            </thead>
+            <tbody id="runs-tbody">
+              <tr><td colspan="6" class="hint">Loading runs...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card hidden" id="detail-card">
+        <h2>
+          <span>Run Detail: <code id="detail-run-id"></code></span>
+          <span id="detail-status-badge" class="badge"></span>
+        </h2>
+
+        <div id="approval-banner" class="approval-banner hidden">
+          <div>
+            <strong>Human approval required:</strong> Test Reviewer approved the generated pytest files. Proceed to Jenkins?
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn-ok" id="btn-approve">Approve</button>
+            <button type="button" class="btn-bad" id="btn-reject">Reject</button>
+          </div>
+        </div>
+
+        <div id="detail-meta" class="hint" style="margin-bottom:10px;"></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+          <div class="pills" id="detail-tags"></div>
+          <button type="button" class="btn-secondary btn-sm hidden" id="btn-publish-pr">Push Tests as PR</button>
+          <a id="detail-pr-link" href="#" target="_blank" rel="noopener" class="hidden" style="font-size:12.5px;font-weight:600;color:var(--primary);">Open PR</a>
+          <span id="publish-status" class="hint"></span>
+        </div>
+
+        <h3 style="font-size:13.5px;margin:12px 0 8px;">LangGraph Step Timeline</h3>
+        <div id="steps-container"></div>
+
+        <div id="trace-section" class="hidden" style="margin-top:14px;">
+          <h3 style="font-size:13.5px;margin:0 0 6px;">ReAct Read-Only Tool Trace</h3>
+          <div class="trace-box" id="trace-box"></div>
+        </div>
+
+        <div id="report-section" class="hidden" style="margin-top:16px;">
+          <h3 style="font-size:13.5px;margin:0 0 6px;">QA Report</h3>
+          <div class="report-links">
+            <a id="link-html-report" href="#" target="_blank" rel="noopener">Open HTML Report</a>
+            <a id="link-json-report" href="#" target="_blank" rel="noopener">Download Drill-Down JSON</a>
+          </div>
+          <iframe id="report-frame" class="report-frame" sandbox=""></iframe>
+        </div>
+
+        <div style="margin-top:18px;border-top:1px solid var(--border);padding-top:14px;">
+          <h3 style="font-size:13.5px;margin:0 0 8px;">Record QA Verdict</h3>
+          <form id="feedback-form" class="row2" style="grid-template-columns:2fr 1fr 1fr auto;align-items:end;">
+            <div>
+              <label for="fb-test-id">Test ID</label>
+              <input type="text" id="fb-test-id" placeholder="tests/test_app.py::test_login" required />
+            </div>
+            <div>
+              <label for="fb-verdict">Verdict</label>
+              <select id="fb-verdict">
+                <option value="real_bug">real_bug</option>
+                <option value="flaky">flaky</option>
+                <option value="wrong_diagnosis">wrong_diagnosis</option>
+              </select>
+            </div>
+            <div>
+              <label for="fb-by">Reviewer</label>
+              <input type="text" id="fb-by" value="qa-lead" />
+            </div>
+            <button type="submit" class="btn-secondary">Save</button>
+          </form>
+          <div id="feedback-list" class="hint" style="margin-top:8px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let productsCache = [];
+    let currentContext = null;
+    let selectedRunId = null;
+    let activeTagFilter = "";
+    let pollTimer = null;
+
+    const el = (id) => document.getElementById(id);
+
+    function makeEl(tag, attrs = {}, text = "") {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v;
+        else node.setAttribute(k, v);
+      }
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function badgeClass(status) {
+      const s = (status || "").toLowerCase();
+      if (s === "passed") return "badge b-passed";
+      if (s === "failed") return "badge b-failed";
+      if (s === "skipped") return "badge b-skipped";
+      return "badge b-running";
+    }
+
+    async function loadSystemStatus() {
+      const res = await fetch("/api/system-status");
+      if (!res.ok) return;
+      const data = await res.json();
+      el("hdr-products").textContent = `Products: ${data.products}`;
+      const llm = data.llm || {};
+      const llmBadge = el("hdr-llm");
+      llmBadge.textContent = `LLM: ${llm.model || "?"} (${llm.status || "unknown"})`;
+      llmBadge.className = "hdr-pill " + (llm.status === "online" || llm.status === "configured" ? "online" : "offline");
+      el("hdr-jenkins").textContent = `Jenkins: ${data.jenkins ? data.jenkins.status : "dry-run"}`;
+
+      const warn = el("llm-offline-warn");
+      if (llm.status === "offline" || llm.status === "missing_key") {
+        warn.textContent = `LLM is ${llm.status} (${llm.hint}). Start Ollama for live runs, or switch Mode to placeholder in Advanced Overrides.`;
+        warn.classList.remove("hidden");
+      } else {
+        warn.classList.add("hidden");
+      }
+    }
+
+    async function loadProducts() {
+      const res = await fetch("/api/products");
+      productsCache = await res.json();
+      const sel = el("product-select");
+      sel.innerHTML = "";
+      for (const p of productsCache) {
+        sel.appendChild(makeEl("option", { value: p.product_id }, p.display_name));
+      }
+      sel.appendChild(makeEl("option", { value: "__repo__" }, "+ Connect any GitHub URL or Local Repo..."));
+      await handleProductChange();
+    }
+
+    async function handleProductChange() {
+      const id = el("product-select").value;
+      const isCustom = id === "__repo__";
+      el("custom-repo-box").classList.toggle("hidden", !isCustom);
+      if (isCustom) {
+        el("ctx-body").classList.add("hidden");
+        el("ctx-status").textContent = "Paste a GitHub repo URL or local folder path, then click Detect.";
+        el("ctx-status").classList.remove("hidden");
+        return;
+      }
+      const p = productsCache.find((x) => x.product_id === id);
+      if (p) el("require-approval").checked = Boolean(p.require_human_approval);
+      await inspectCurrentSelection();
+    }
+
+    async function inspectCurrentSelection() {
+      const id = el("product-select").value;
+      const isCustom = id === "__repo__";
+      const payload = isCustom
+        ? { repo_url: el("repo-url").value.trim() }
+        : { product_id: id };
+
+      if (isCustom && !payload.repo_url) return;
+
+      el("ctx-status").textContent = "Auto-detecting framework and fetching latest commit...";
+      el("ctx-status").classList.remove("hidden");
+      el("ctx-body").classList.add("hidden");
+
+      const res = await fetch("/api/inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        el("ctx-status").textContent = "Could not inspect repository.";
+        return;
+      }
+      const ctx = await res.json();
+      currentContext = ctx;
+      el("ctx-status").classList.add("hidden");
+      el("ctx-body").classList.remove("hidden");
+
+      const fwBox = el("ctx-frameworks");
+      fwBox.innerHTML = "";
+      for (const fw of (ctx.detected_frameworks || [])) {
+        fwBox.appendChild(makeEl("span", { class: "pill" }, fw));
+      }
+      fwBox.appendChild(makeEl("span", { class: "pill" }, `type: ${ctx.detected_product_type}`));
+
+      const stBox = el("ctx-stack");
+      stBox.innerHTML = "";
+      for (const s of (ctx.tags || ctx.recommended_test_stack || [])) {
+        stBox.appendChild(makeEl("span", { class: "pill stack" }, s));
+      }
+      el("ctx-dest-repo").textContent = ctx.tests_repo || "-";
+
+      if (ctx.latest_commit_sha) {
+        el("ctx-commit").textContent = `${ctx.latest_commit_sha.slice(0, 7)} · ${ctx.latest_commit_author || "unknown"} — ${ctx.latest_commit_message || ""}`;
+      } else {
+        el("ctx-commit").textContent = ctx.repo_ref || "Profile defaults (no commit fetched)";
+      }
+
+      const files = ctx.changed_files || [];
+      el("ctx-files").textContent = files.length
+        ? `${files.length} changed file(s): ${files.slice(0, 4).join(", ")}${files.length > 4 ? " ..." : ""}`
+        : `Source: ${ctx.source}`;
+
+      const hasDiff = Boolean((ctx.diff_text || "").trim());
+      el("ctx-diff-wrap").classList.toggle("hidden", !hasDiff);
+      el("ctx-diff").textContent = hasDiff ? ctx.diff_text.slice(0, 3000) : "";
+
+      const warnBox = el("ctx-warnings");
+      warnBox.innerHTML = "";
+      for (const w of (ctx.warnings || [])) {
+        warnBox.appendChild(makeEl("div", { class: "warn-box" }, w));
+      }
+    }
+
+    async function loadPrompts() {
+      const res = await fetch("/api/prompts");
+      const data = await res.json();
+      const versions = new Set(["latest"]);
+      for (const arr of Object.values(data)) for (const v of arr) versions.add(v);
+      const sel = el("prompt-version");
+      sel.innerHTML = "";
+      for (const v of versions) sel.appendChild(makeEl("option", { value: v }, v));
+    }
+
+    async function loadTagFilters() {
+      const res = await fetch("/api/tags");
+      if (!res.ok) return;
+      const tags = await res.json();
+      const box = el("tag-filters");
+      box.innerHTML = "";
+      const makeChip = (label, value) => {
+        const cls = "pill" + (activeTagFilter === value ? " stack" : "");
+        const btn = makeEl("button", { type: "button", class: cls, style: "border:none;cursor:pointer;padding:3px 9px;" }, label);
+        btn.addEventListener("click", async () => {
+          activeTagFilter = value;
+          await loadTagFilters();
+          await loadRuns();
+        });
+        return btn;
+      };
+      box.appendChild(makeChip("All", ""));
+      for (const t of tags) box.appendChild(makeChip(t, t));
+    }
+
+    async function loadRuns() {
+      const qs = activeTagFilter ? `&tag=${encodeURIComponent(activeTagFilter)}` : "";
+      const res = await fetch(`/api/runs?limit=25${qs}`);
+      const runs = await res.json();
+      const tbody = el("runs-tbody");
+      tbody.innerHTML = "";
+      if (!runs.length) {
+        const tr = makeEl("tr");
+        tr.appendChild(makeEl("td", { colspan: "6", class: "hint" }, "No runs match this filter."));
+        tbody.appendChild(tr);
+        return;
+      }
+      let active = false;
+      for (const r of runs) {
+        if (r.status === "running" || r.status === "pending" || r.awaiting_approval) active = true;
+        const tr = makeEl("tr", { class: "run-row" + (r.run_id === selectedRunId ? " selected" : "") });
+        tr.addEventListener("click", () => selectRun(r.run_id));
+        tr.appendChild(makeEl("td", {}, r.run_id));
+
+        const tagTd = makeEl("td");
+        tagTd.appendChild(makeEl("div", {}, r.product_name || r.trigger || "-"));
+        if (Array.isArray(r.tags) && r.tags.length) {
+          const pills = makeEl("div", { class: "pills" });
+          for (const t of r.tags) pills.appendChild(makeEl("span", { class: "pill stack", style: "font-size:10.5px;padding:1px 6px;" }, t));
+          tagTd.appendChild(pills);
+        }
+        tr.appendChild(tagTd);
+
+        const stTd = makeEl("td");
+        stTd.appendChild(makeEl("span", { class: badgeClass(r.status) }, r.awaiting_approval ? "awaiting approval" : r.status));
+        tr.appendChild(stTd);
+
+        const repoTd = makeEl("td");
+        if (r.pr_url) {
+          const a = makeEl("a", { href: r.pr_url, target: "_blank", rel: "noopener" }, "PR opened");
+          a.addEventListener("click", (ev) => ev.stopPropagation());
+          repoTd.appendChild(a);
+        } else {
+          repoTd.textContent = r.tests_repo ? r.tests_repo.split("/").pop() : "-";
+        }
+        tr.appendChild(repoTd);
+
+        tr.appendChild(makeEl("td", {}, r.repo_ref || "-"));
+        tr.appendChild(makeEl("td", {}, `${Number(r.duration_ms || 0).toFixed(0)} ms`));
+        tbody.appendChild(tr);
+      }
+      schedulePoll(active);
+    }
+
+    function schedulePoll(hasActive) {
+      if (pollTimer) clearTimeout(pollTimer);
+      if (hasActive || selectedRunId) {
+        pollTimer = setTimeout(async () => {
+          await loadRuns();
+          if (selectedRunId) await loadRunDetail(selectedRunId);
+        }, 2500);
+      }
+    }
+
+    async function selectRun(runId) {
+      selectedRunId = runId;
+      await loadRunDetail(runId);
+      await loadRuns();
+    }
+
+    async function loadRunDetail(runId) {
+      const res = await fetch(`/api/runs/${encodeURIComponent(runId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      el("detail-card").classList.remove("hidden");
+      el("detail-run-id").textContent = runId;
+      const run = data.run || { status: data.status || "starting", duration_ms: 0 };
+      const badge = el("detail-status-badge");
+      badge.className = badgeClass(run.status);
+      badge.textContent = data.awaiting_approval ? "awaiting approval" : run.status;
+      el("approval-banner").classList.toggle("hidden", !data.awaiting_approval);
+
+      const meta = data.meta || {};
+      const steps = data.steps || [];
+      const totalTok = steps.reduce((acc, s) => acc + (s.input_tokens || 0) + (s.output_tokens || 0), 0);
+      const totalCost = steps.reduce((acc, s) => acc + (s.token_cost || 0), 0);
+      el("detail-meta").textContent =
+        `Product: ${meta.product_name || run.product_id || "n/a"} · Test Repo: ${run.tests_repo || "n/a"} · ` +
+        `Tokens: ${totalTok} ($${totalCost.toFixed(4)}) · Duration: ${Number(run.duration_ms || 0).toFixed(1)} ms`;
+
+      const dtBox = el("detail-tags");
+      dtBox.innerHTML = "";
+      for (const t of (run.tags || [])) dtBox.appendChild(makeEl("span", { class: "pill stack" }, t));
+      const prLink = el("detail-pr-link");
+      const pubBtn = el("btn-publish-pr");
+      if (run.pr_url) {
+        prLink.href = run.pr_url;
+        prLink.classList.remove("hidden");
+        pubBtn.classList.add("hidden");
+      } else {
+        prLink.classList.add("hidden");
+        pubBtn.classList.toggle("hidden", !data.has_generated_files);
+      }
+      el("publish-status").textContent = run.pushed_branch ? `Branch: ${run.pushed_branch}` : "";
+
+      const sc = el("steps-container");
+      sc.innerHTML = "";
+      for (const s of steps) {
+        const box = makeEl("div", { class: "step-item" });
+        const head = makeEl("div", { class: "step-head" });
+        const left = makeEl("div");
+        left.appendChild(makeEl("strong", {}, `${s.step_order}. ${s.step_name}`));
+        head.appendChild(left);
+        head.appendChild(makeEl("span", { class: badgeClass(s.status) }, s.status));
+        box.appendChild(head);
+        const toks = (s.input_tokens || 0) + (s.output_tokens || 0);
+        box.appendChild(makeEl("div", { class: "step-meta" },
+          `model=${s.model_used || "none"} · tokens=${toks} ($${Number(s.token_cost || 0).toFixed(4)}) · ${Number(s.duration_ms || 0).toFixed(1)} ms`));
+        const done = s.output_data && s.output_data.handoff && s.output_data.handoff.what_was_done;
+        if (Array.isArray(done) && done[0]) {
+          box.appendChild(makeEl("div", { class: "step-meta" }, `note: ${done[0].text} [source: ${done[0].source}]`));
+        }
+        if (s.error) box.appendChild(makeEl("div", { class: "step-err" }, s.error));
+        sc.appendChild(box);
+      }
+
+      const trace = data.tool_trace || [];
+      el("trace-section").classList.toggle("hidden", trace.length === 0);
+      const tb = el("div");
+      for (const t of trace) {
+        tb.appendChild(makeEl("div", { class: "trace-line" }, `[${t.agent}] ${t.tool}(${t.input}) => ${t.preview}`));
+      }
+      el("trace-box").innerHTML = "";
+      el("trace-box").appendChild(tb);
+
+      const showReport = Boolean(data.has_html_report || data.has_json_report);
+      el("report-section").classList.toggle("hidden", !showReport);
+      if (showReport) {
+        const htmlUrl = `/api/runs/${encodeURIComponent(runId)}/report.html`;
+        const jsonUrl = `/api/runs/${encodeURIComponent(runId)}/report.json`;
+        el("link-html-report").href = htmlUrl;
+        el("link-json-report").href = jsonUrl;
+        if (data.has_html_report && el("report-frame").getAttribute("src") !== htmlUrl) {
+          el("report-frame").setAttribute("src", htmlUrl);
+        }
+      }
+
+      const fb = data.feedback || [];
+      el("feedback-list").textContent = fb.length
+        ? "Saved verdicts: " + fb.map((f) => `${f.test_id}=${f.verdict} (${f.recorded_by})`).join(" | ")
+        : "No QA verdicts recorded for this run yet.";
+    }
+
+    el("product-select").addEventListener("change", handleProductChange);
+    el("btn-detect").addEventListener("click", inspectCurrentSelection);
+    el("btn-refetch").addEventListener("click", inspectCurrentSelection);
+    el("diff-file").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (file) el("diff-text").value = await file.text();
+    });
+    el("btn-refresh").addEventListener("click", () => {
+      loadRuns();
+      loadTagFilters();
+      loadSystemStatus();
+    });
+
+    el("run-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      el("form-status").textContent = "Auto-fetching latest changes and starting workflow...";
+      const prodId = el("product-select").value;
+      const body = {
+        auto_fetch: true,
+        repo_ref: el("repo-ref").value.trim(),
+        diff_text: el("diff-text").value,
+        mode: el("mode-select").value,
+        agent_strategy: el("strategy-select").value,
+        prompt_version: el("prompt-version").value,
+        strong_model: el("strong-model").value.trim() || null,
+        require_approval: el("require-approval").checked,
+        auto_publish_pr: el("auto-publish-pr").checked,
+      };
+      if (prodId === "__repo__") {
+        const repoUrl = el("repo-url").value.trim();
+        if (!repoUrl) {
+          el("form-status").textContent = "Enter a GitHub repo URL or local folder path.";
+          return;
+        }
+        body.repo_url = repoUrl;
+      } else {
+        body.product_id = prodId;
+      }
+
+      const res = await fetch("/api/runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        el("form-status").textContent = `Error: ${data.detail || res.statusText}`;
+        return;
+      }
+      el("form-status").textContent = `Started ${data.run_id} (${data.repo_ref || prodId})`;
+      await selectRun(data.run_id);
+    });
+
+    el("btn-approve").addEventListener("click", () => sendApproval(true));
+    el("btn-reject").addEventListener("click", () => sendApproval(false));
+    async function sendApproval(approved) {
+      if (!selectedRunId) return;
+      await fetch(`/api/runs/${encodeURIComponent(selectedRunId)}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved }),
+      });
+      await loadRunDetail(selectedRunId);
+      await loadRuns();
+    }
+
+    el("feedback-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedRunId) return;
+      const res = await fetch(`/api/runs/${encodeURIComponent(selectedRunId)}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          test_id: el("fb-test-id").value.trim(),
+          verdict: el("fb-verdict").value,
+          recorded_by: el("fb-by").value.trim() || "qa-lead",
+        }),
+      });
+      if (res.ok) {
+        el("fb-test-id").value = "";
+        await loadRunDetail(selectedRunId);
+      }
+    });
+
+    el("btn-evals").addEventListener("click", async () => {
+      const box = el("eval-output");
+      box.classList.remove("hidden");
+      box.textContent = "Running mock evals...";
+      const res = await fetch("/api/evals/mock", { method: "POST" });
+      const data = await res.json();
+      box.textContent = `Mock Evals: ${data.passed_cases}/${data.total_cases} passed (avg ${Number(data.average_score).toFixed(2)})`;
+    });
+
+    el("btn-publish-pr").addEventListener("click", async () => {
+      if (!selectedRunId) return;
+      el("publish-status").textContent = "Pushing branch and opening PR...";
+      const res = await fetch(`/api/runs/${encodeURIComponent(selectedRunId)}/publish-pr`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        el("publish-status").textContent = `PR error: ${data.detail || res.statusText}`;
+        return;
+      }
+      el("publish-status").textContent = `Status: ${data.status} (${data.branch_name})`;
+      await loadRunDetail(selectedRunId);
+      await loadRuns();
+      await loadTagFilters();
+    });
+
+    (async () => {
+      el("strategy-select").value = "{{ default_strategy }}";
+      await Promise.all([loadSystemStatus(), loadProducts(), loadPrompts(), loadTagFilters(), loadRuns()]);
+    })();
+  </script>
+</body>
+</html>

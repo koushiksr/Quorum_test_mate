@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Testmate QA Report — {{ run_id }}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 28px; background: #f4f6f9; color: #111827; }
+    .card { max-width: 960px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 28px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e5e7eb; padding-bottom: 16px; margin-bottom: 20px; }
+    h1 { margin: 0 0 4px 0; font-size: 22px; }
+    .meta { color: #6b7280; font-size: 13px; }
+    .badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+    .ok { background: #dcfce7; color: #166534; }
+    .warn { background: #fef3c7; color: #92400e; }
+    .bad { background: #fee2e2; color: #991b1b; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 22px; }
+    .stat { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; }
+    .stat .label { font-size: 12px; color: #6b7280; }
+    .stat .val { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .banner { padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+    th { background: #f9fafb; font-weight: 600; color: #374151; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: #e0e7ff; color: #3730a3; }
+    h2 { font-size: 16px; margin: 22px 0 8px 0; }
+    ul { margin: 6px 0; padding-left: 20px; }
+    li { margin-bottom: 4px; font-size: 14px; }
+    .foot { margin-top: 24px; font-size: 12px; color: #6b7280; border-top: 1px solid #e5e7eb; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div>
+        <h1>Testmate QA Report</h1>
+        <div class="meta">Product: <strong>{{ product_name }}</strong> &middot; Run: <code>{{ run_id }}</code> &middot; Ref: <code>{{ repo_ref }}</code> &middot; Jenkins Build #{{ build_number }}</div>
+      </div>
+      {% if not environment_ok %}
+        <span class="badge bad">Environment Failure</span>
+      {% elif failed_tests == 0 %}
+        <span class="badge ok">All Passed</span>
+      {% elif flaky_tests|length == failed_tests %}
+        <span class="badge warn">Flaky Only</span>
+      {% else %}
+        <span class="badge bad">Failures Found</span>
+      {% endif %}
+    </div>
+
+    {% if not environment_ok %}
+      <div class="banner">
+        <strong>Environment failure detected (install / launch / agent).</strong>
+        Do not file product bugs until the Windows build environment is healthy.
+      </div>
+    {% endif %}
+
+    <div class="grid">
+      <div class="stat"><div class="label">Total Tests</div><div class="val">{{ total_tests }}</div></div>
+      <div class="stat"><div class="label">Failed</div><div class="val">{{ failed_tests }}</div></div>
+      <div class="stat"><div class="label">Flaky (Rerun Passed)</div><div class="val">{{ flaky_tests|length }}</div></div>
+      <div class="stat"><div class="label">Root-Cause Groups</div><div class="val">{{ failure_groups|length }}</div></div>
+    </div>
+
+    <h2>Executive Summary</h2>
+    <p>{{ report_summary }}</p>
+
+    <h2>Failure Groups</h2>
+    {% if failure_groups %}
+      <table>
+        <thead>
+          <tr><th>Category</th><th>Root Cause</th><th>Tests</th><th>Owner</th><th>Evidence</th></tr>
+        </thead>
+        <tbody>
+          {% for g in failure_groups %}
+          <tr>
+            <td><span class="pill">{{ g.category }}</span><br><small>{{ g.confidence }} conf.</small></td>
+            <td>{{ g.root_cause }}</td>
+            <td>{% for t in g.test_ids %}<code>{{ t }}</code><br>{% endfor %}</td>
+            <td>{{ g.suggested_owner }}</td>
+            <td>{{ g.evidence }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="meta">No failure groups recorded.</p>
+    {% endif %}
+
+    <h2>Flaky Tests (Passed on Rerun)</h2>
+    {% if flaky_tests %}
+      <ul>
+        {% for t in flaky_tests %}<li><code>{{ t }}</code></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="meta">None detected.</p>
+    {% endif %}
+
+    {% if recommended_actions %}
+      <h2>Recommended Actions</h2>
+      <ul>
+        {% for action in recommended_actions %}<li>{{ action }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+
+    <div class="foot">
+      Generated by Testmate &middot; Prompt version: {{ prompt_version }} &middot; Drill-down JSON available alongside this report.
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,17 @@
+product_id: ai_job_bot
+display_name: JobFlux AI (ai_job_bot)
+description: Next.js web application and API portal (koushiksr/ai_job_bot) tested with Selenium and requests/httpx.
+product_type: hybrid
+test_stack:
+  - pytest
+  - selenium
+  - requests
+repo_ref: koushiksr/ai_job_bot@17ce97b
+repo_url: https://github.com/koushiksr/ai_job_bot
+tests_repo_url: https://github.com/koushiksr/testmate-tests-web-selenium
+jenkins_job: testmate-ai-job-bot
+jenkins_agent_label: windows-clean
+base_url_env: APP_BASE_URL
+branch_prefix: testmate/ai-job-bot
+require_human_approval: false
+owner_team: web-qa

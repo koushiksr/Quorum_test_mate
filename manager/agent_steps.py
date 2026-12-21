@@ -1,52 +1,34 @@
-"""Live LangGraph step handlers binding all four specialist agents via one LLM helper."""
+"""Live LangGraph step handlers binding all four specialists via ReAct + external prompts."""
 
 from __future__ import annotations
 
 import json
+import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from langchain_core.messages import AIMessage
+from langgraph.errors import GraphRecursionError
+from langgraph.prebuilt import create_react_agent
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from agents.failure_analyst import (
-    SYSTEM_PROMPT as ANALYST_SYSTEM_PROMPT,
-)
-from agents.failure_analyst import (
-    USER_PROMPT_TEMPLATE as ANALYST_USER_TEMPLATE,
-)
 from agents.failure_analyst import (
     FailureAnalystAgentInput,
     FailureAnalystAgentOutput,
     FailureCase,
-)
-from agents.report_writer import (
-    SYSTEM_PROMPT as REPORT_SYSTEM_PROMPT,
-)
-from agents.report_writer import (
-    USER_PROMPT_TEMPLATE as REPORT_USER_TEMPLATE,
+    FailureGroup,
 )
 from agents.report_writer import (
     ReportWriterAgentInput,
     ReportWriterAgentOutput,
 )
 from agents.test_reviewer import (
-    SYSTEM_PROMPT as REVIEWER_SYSTEM_PROMPT,
-)
-from agents.test_reviewer import (
-    USER_PROMPT_TEMPLATE as REVIEWER_USER_TEMPLATE,
-)
-from agents.test_reviewer import (
     ReviewIssue,
     TestReviewerAgentInput,
     TestReviewerAgentOutput,
-)
-from agents.test_writer import (
-    SYSTEM_PROMPT as WRITER_SYSTEM_PROMPT,
-)
-from agents.test_writer import (
-    USER_PROMPT_TEMPLATE as WRITER_USER_TEMPLATE,
 )
 from agents.test_writer import (
     GeneratedTestFile,
@@ -57,11 +39,23 @@ from jenkins.client import JenkinsClient, get_jenkins_config
 from jenkins.git_commit import commit_tests_to_branch
 from llm.base import LLMClient, LLMError, LLMRequest, ModelTier
 from llm.config import create_llm_client
+from llm.react_model import LLMClientChatModel
+from manager.agent_tools import (
+    build_analyst_tools,
+    build_reviewer_tools,
+    build_writer_tools,
+)
+from manager.products import ProductProfile
+from manager.prompts import load_prompt
 from manager.steps import placeholder_run_jenkins
 from manager.test_writer_eval import evaluate_test_writer_output
-from models.contracts import JenkinsRunInput
+from models.contracts import HandoffNote, JenkinsRunInput
+from runlog.store import RunLogStore
+
+AgentStrategy = Literal["auto", "react", "single_shot"]
 
 _PLAYWRIGHT_PATTERN = re.compile(r"\b(import\s+playwright|from\s+playwright)\b", re.IGNORECASE)
+_CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*\n?(.*?)\n?```$", re.DOTALL | re.IGNORECASE)
 _HARD_BLOCKER_CHECKS = frozenset(
     {
         "valid_python_syntax",
@@ -76,9 +70,30 @@ _HARD_BLOCKER_CHECKS = frozenset(
 )
 
 
+def _default_strategy() -> AgentStrategy:
+    raw = (os.getenv("TESTMATE_AGENT_STRATEGY") or "auto").strip().lower()
+    if raw in ("auto", "react", "single_shot"):
+        return raw  # type: ignore[return-value]
+    return "auto"
+
+
+def _default_prompt_version() -> str:
+    return (os.getenv("TESTMATE_PROMPT_VERSION") or "latest").strip() or "latest"
+
+
+class _ReportSummaryPayload(BaseModel):
+    """Compact LLM output merged into the deterministic Jinja2 QA report template."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    report_summary: str = Field(min_length=1)
+    recommended_actions: list[str] = Field(default_factory=list)
+    handoff: HandoffNote
+
+
 @dataclass
 class AgentRuntime:
-    """Holds injectable LLM clients (by tier), output paths, and per-step usage."""
+    """Holds injectable LLM clients, product/prompt config, read-only tools context, and usage."""
 
     strong_client: LLMClient | None = None
     cheap_client: LLMClient | None = None
@@ -87,14 +102,26 @@ class AgentRuntime:
     push_branch: bool = False
     generated_dir: Path | None = None
     reports_dir: Path = field(default_factory=lambda: Path(".testmate/reports"))
+    traces_dir: Path = field(default_factory=lambda: Path(".testmate/traces"))
     notes_dir: Path = field(default_factory=lambda: Path("notes"))
+    prompts_dir: Path = field(default_factory=lambda: Path("prompts"))
+    templates_dir: Path = field(default_factory=lambda: Path("templates"))
+    product: ProductProfile | None = None
+    prompt_version: str = field(default_factory=_default_prompt_version)
+    agent_strategy: AgentStrategy = field(default_factory=_default_strategy)
+    repo_dir: Path | None = None
+    react_max_steps: int = 8
+    store: RunLogStore | None = None
     last_usage: tuple[str | None, int, int, float] = (None, 0, 0, 0.0)
     written_files: list[str] = field(default_factory=list)
     test_branch: str | None = None
     commit_sha: str | None = None
     report_path: str | None = None
     drilldown_path: str | None = None
+    trace_path: str | None = None
     flaky_from_rerun: list[str] = field(default_factory=list)
+    tool_trace: list[dict[str, Any]] = field(default_factory=list)
+    active_prompt_version: str = "v1"
 
     def reset_usage(self) -> None:
         self.last_usage = (None, 0, 0, 0.0)
@@ -108,6 +135,16 @@ class AgentRuntime:
             self.cheap_client = create_llm_client(tier="cheap")
         return self.cheap_client
 
+    def save_tool_trace(self, run_id: str) -> str | None:
+        """Persist collected ReAct tool calls and fallback events for UI/timeline inspection."""
+        if not self.tool_trace:
+            return None
+        self.traces_dir.mkdir(parents=True, exist_ok=True)
+        dest = self.traces_dir / f"{run_id}.json"
+        dest.write_text(json.dumps(self.tool_trace, indent=2), encoding="utf-8")
+        self.trace_path = str(dest)
+        return self.trace_path
+
 
 def call_json_agent(
     runtime: AgentRuntime,
@@ -117,7 +154,7 @@ def call_json_agent(
     user_prompt: str,
     output_model: type[BaseModel],
 ) -> dict[str, Any]:
-    """Invoke the configured LLM tier and parse a strict top-level JSON object."""
+    """Invoke the configured LLM tier in single-shot JSON schema mode."""
     runtime.reset_usage()
     client = runtime.get_client(tier)
     response = client.generate(
@@ -134,23 +171,97 @@ def call_json_agent(
         response.output_tokens,
         response.token_cost,
     )
+    return _parse_json_object(response.content)
+
+
+def _run_react_or_single_shot(
+    runtime: AgentRuntime,
+    *,
+    tier: ModelTier,
+    agent_name: str,
+    system_prompt: str,
+    user_prompt: str,
+    output_model: type[BaseModel],
+    tools: list[Any],
+) -> dict[str, Any]:
+    """Run a bounded read-only create_react_agent loop, with auto fallback if unsupported."""
+    if runtime.agent_strategy == "single_shot" or not tools:
+        return call_json_agent(
+            runtime,
+            tier=tier,
+            system_prompt=system_prompt,
+            user_prompt=user_prompt,
+            output_model=output_model,
+        )
+
+    runtime.reset_usage()
+    client = runtime.get_client(tier)
+    chat_model = LLMClientChatModel(client, temperature=0.0)
+    react_graph = create_react_agent(chat_model, tools, prompt=system_prompt)
+    start_trace_len = len(runtime.tool_trace)
+
     try:
-        parsed = json.loads(response.content)
-    except json.JSONDecodeError as exc:
-        snippet = response.content.strip()[:200]
-        raise LLMError(f"Model did not return valid JSON ({exc.msg}): {snippet}") from exc
-    if not isinstance(parsed, dict):
-        raise LLMError("Model returned valid JSON, but expected a top-level JSON object.")
-    return parsed
+        result = react_graph.invoke(
+            {"messages": [("user", user_prompt)]},
+            config={"recursion_limit": max(2, runtime.react_max_steps)},
+        )
+        runtime.last_usage = chat_model.usage_summary()
+        raw_text = _extract_final_ai_text(result.get("messages") or [])
+        parsed = _parse_json_object(raw_text)
+        output_model.model_validate(parsed)
+        return parsed
+    except (LLMError, ValidationError, GraphRecursionError, NotImplementedError) as exc:
+        react_usage = chat_model.usage_summary()
+        runtime.last_usage = react_usage
+        if runtime.agent_strategy == "react":
+            raise LLMError(f"ReAct agent '{agent_name}' failed: {exc}") from exc
+
+        reason = "tools_unsupported" if _is_tool_unsupported_error(exc) else "schema_refinement"
+        runtime.tool_trace.append(
+            {
+                "agent": agent_name,
+                "tool": "system:fallback",
+                "input": f"react->single_shot ({reason})",
+                "preview": str(exc)[:240],
+            }
+        )
+        gathered = runtime.tool_trace[start_trace_len:]
+        findings_block = _format_tool_findings(gathered)
+        enriched_prompt = (
+            f"{user_prompt}\n\n=== TOOL OBSERVATIONS ===\n{findings_block}"
+            if findings_block
+            else user_prompt
+        )
+        parsed = call_json_agent(
+            runtime,
+            tier=tier,
+            system_prompt=system_prompt,
+            user_prompt=enriched_prompt,
+            output_model=output_model,
+        )
+        model_used, fb_in, fb_out, fb_cost = runtime.last_usage
+        runtime.last_usage = (
+            model_used or react_usage[0],
+            react_usage[1] + fb_in,
+            react_usage[2] + fb_out,
+            round(react_usage[3] + fb_cost, 8),
+        )
+        return parsed
 
 
 def live_write_tests(inp: TestWriterAgentInput, runtime: AgentRuntime) -> dict[str, Any]:
-    """Run the Test Writer specialist (strong tier) and write safe .py files."""
-    if inp.fix_list:
-        fix_block = "\n".join(f"- {item}" for item in inp.fix_list)
-    else:
-        fix_block = "(none — first attempt)"
-
+    """Run the Test Writer specialist (strong tier) using external prompts + read-only tools."""
+    prompt = load_prompt(
+        "test_writer",
+        version=runtime.prompt_version,
+        prompts_dir=runtime.prompts_dir,
+    )
+    runtime.active_prompt_version = prompt.version
+    fix_block = (
+        "\n".join(f"- {item}" for item in inp.fix_list)
+        if inp.fix_list
+        else "(none — first attempt)"
+    )
     output_example = {
         "generated_files": [
             {
@@ -174,8 +285,9 @@ def live_write_tests(inp: TestWriterAgentInput, runtime: AgentRuntime) -> dict[s
             ],
         },
     }
-    user_prompt = WRITER_USER_TEMPLATE.format(
+    user_prompt = prompt.user_template.format(
         run_id=inp.run_id,
+        product_summary=_product_summary(runtime),
         repo_ref=inp.repo_ref,
         attempt_number=inp.attempt_number,
         notes_block=_format_notes(inp.notes),
@@ -183,12 +295,19 @@ def live_write_tests(inp: TestWriterAgentInput, runtime: AgentRuntime) -> dict[s
         diff_text=inp.diff_text,
         output_example_json=json.dumps(output_example, indent=2),
     )
-    raw = call_json_agent(
+    tools = build_writer_tools(
+        repo_dir=runtime.repo_dir,
+        notes_map=inp.notes,
+        trace_log=runtime.tool_trace,
+    )
+    raw = _run_react_or_single_shot(
         runtime,
         tier="strong",
-        system_prompt=WRITER_SYSTEM_PROMPT,
+        agent_name="write_tests",
+        system_prompt=prompt.system_prompt,
         user_prompt=user_prompt,
         output_model=TestWriterAgentOutput,
+        tools=tools,
     )
     validated = TestWriterAgentOutput.model_validate(raw)
     _check_stack_policy(validated.generated_files)
@@ -198,7 +317,13 @@ def live_write_tests(inp: TestWriterAgentInput, runtime: AgentRuntime) -> dict[s
 
 
 def live_review_tests(inp: TestReviewerAgentInput, runtime: AgentRuntime) -> dict[str, Any]:
-    """Run deterministic checks + Test Reviewer specialist (strong tier)."""
+    """Run Test Reviewer specialist (strong tier) with read-only scorecard + deterministic gate."""
+    prompt = load_prompt(
+        "test_reviewer",
+        version=runtime.prompt_version,
+        prompts_dir=runtime.prompts_dir,
+    )
+    runtime.active_prompt_version = prompt.version
     files_block = "\n\n".join(
         f"--- {f.path} (target={f.target_type}) ---\n{f.content}" for f in inp.generated_files
     )
@@ -224,8 +349,9 @@ def live_review_tests(inp: TestReviewerAgentInput, runtime: AgentRuntime) -> dic
             "what_is_still_open": [],
         },
     }
-    user_prompt = REVIEWER_USER_TEMPLATE.format(
+    user_prompt = prompt.user_template.format(
         run_id=inp.run_id,
+        product_summary=_product_summary(runtime),
         repo_ref=inp.repo_ref,
         loop_number=inp.loop_number,
         notes_block=_format_notes(inp.notes),
@@ -235,12 +361,20 @@ def live_review_tests(inp: TestReviewerAgentInput, runtime: AgentRuntime) -> dic
         handoff_json=inp.handoff.model_dump_json(indent=2),
         output_example_json=json.dumps(output_example, indent=2),
     )
-    raw = call_json_agent(
+    tools = build_reviewer_tools(
+        repo_dir=runtime.repo_dir,
+        notes_map=inp.notes,
+        diff_text=inp.diff_text,
+        trace_log=runtime.tool_trace,
+    )
+    raw = _run_react_or_single_shot(
         runtime,
         tier="strong",
-        system_prompt=REVIEWER_SYSTEM_PROMPT,
+        agent_name="review_tests",
+        system_prompt=prompt.system_prompt,
         user_prompt=user_prompt,
         output_model=TestReviewerAgentOutput,
+        tools=tools,
     )
     validated = TestReviewerAgentOutput.model_validate(raw)
     return _enforce_deterministic_review(inp, validated).model_dump(mode="json")
@@ -254,12 +388,15 @@ def live_run_jenkins(inp: JenkinsRunInput, runtime: AgentRuntime) -> dict[str, A
         cfg = get_jenkins_config()
         if cfg is None:
             return placeholder_run_jenkins(inp)
+        if runtime.product is not None and runtime.product.jenkins_job:
+            cfg = cfg.model_copy(update={"job_name": runtime.product.jenkins_job})
         client = JenkinsClient(cfg)
 
     branch_name: str | None = None
     commit_sha: str | None = None
     if runtime.commit_repo_dir is not None and runtime.written_files:
-        branch_name = f"testmate/{inp.run_id}"
+        prefix = runtime.product.branch_prefix if runtime.product else "testmate"
+        branch_name = f"{prefix.rstrip('/')}/{inp.run_id}"
         commit_sha = commit_tests_to_branch(
             repo_dir=runtime.commit_repo_dir,
             branch_name=branch_name,
@@ -277,7 +414,6 @@ def live_run_jenkins(inp: JenkinsRunInput, runtime: AgentRuntime) -> dict[str, A
     flaky_from_rerun: list[str] = []
     updated_failures: list[FailureCase] = list(first.failures)
 
-    # Stage 5: rerun failures exactly once to separate flaky tests from deterministic ones.
     if first.environment_ok and first.failures:
         failed_ids = [f.test_id for f in first.failures]
         rerun = client.run_and_collect({**params, "ONLY_TESTS": " ".join(failed_ids)})
@@ -334,7 +470,13 @@ def live_run_jenkins(inp: JenkinsRunInput, runtime: AgentRuntime) -> dict[str, A
 
 
 def live_analyze_failures(inp: FailureAnalystAgentInput, runtime: AgentRuntime) -> dict[str, Any]:
-    """Run the Failure Analyst specialist (strong tier)."""
+    """Run Failure Analyst (strong tier) with read-only tools and deterministic guardrails."""
+    prompt = load_prompt(
+        "failure_analyst",
+        version=runtime.prompt_version,
+        prompts_dir=runtime.prompts_dir,
+    )
+    runtime.active_prompt_version = prompt.version
     output_example = {
         "environment_ok": inp.environment_ok,
         "failure_groups": [],
@@ -357,8 +499,9 @@ def live_analyze_failures(inp: FailureAnalystAgentInput, runtime: AgentRuntime) 
             "what_is_still_open": [],
         },
     }
-    user_prompt = ANALYST_USER_TEMPLATE.format(
+    user_prompt = prompt.user_template.format(
         run_id=inp.run_id,
+        product_summary=_product_summary(runtime),
         build_number=inp.build_number,
         environment_ok=inp.environment_ok,
         environment_error=inp.environment_error or "none",
@@ -368,37 +511,41 @@ def live_analyze_failures(inp: FailureAnalystAgentInput, runtime: AgentRuntime) 
         handoff_json=inp.handoff.model_dump_json(indent=2),
         output_example_json=json.dumps(output_example, indent=2),
     )
-    raw = call_json_agent(
+    tools = build_analyst_tools(
+        notes_map=inp.notes,
+        log_excerpt=inp.log_excerpt,
+        store=runtime.store,
+        trace_log=runtime.tool_trace,
+    )
+    raw = _run_react_or_single_shot(
         runtime,
         tier="strong",
-        system_prompt=ANALYST_SYSTEM_PROMPT,
+        agent_name="analyze_failures",
+        system_prompt=prompt.system_prompt,
         user_prompt=user_prompt,
         output_model=FailureAnalystAgentOutput,
+        tools=tools,
     )
     validated = FailureAnalystAgentOutput.model_validate(raw)
-    merged_flaky = list(dict.fromkeys([*runtime.flaky_from_rerun, *validated.flaky_tests]))
-    for case in inp.failures:
-        if case.rerun_status == "passed" and case.test_id not in merged_flaky:
-            merged_flaky.append(case.test_id)
-    return validated.model_copy(
-        update={
-            "environment_ok": inp.environment_ok,
-            "flaky_tests": merged_flaky,
-        }
-    ).model_dump(mode="json")
+    return _enforce_deterministic_analysis(inp, validated, runtime).model_dump(mode="json")
 
 
 def live_write_report(inp: ReportWriterAgentInput, runtime: AgentRuntime) -> dict[str, Any]:
-    """Run the Report Writer specialist (cheap tier) and write HTML + JSON reports."""
+    """Summarize findings with cheap tier and render deterministic Jinja2 HTML + JSON reports."""
+    prompt = load_prompt(
+        "report_writer",
+        version=runtime.prompt_version,
+        prompts_dir=runtime.prompts_dir,
+    )
+    runtime.active_prompt_version = prompt.version
     output_example = {
-        "html_report": "<html><body><h1>Testmate Report</h1><p>Summary...</p></body></html>",
-        "report_summary": "<short QA summary>",
-        "drilldown_json": {"run_id": inp.run_id, "build_number": inp.build_number, "groups": []},
+        "report_summary": "<concise executive summary under 3 sentences for manual QA>",
+        "recommended_actions": ["<next concrete action for QA or engineering>"],
         "handoff": {
             "from_step": "write_report",
             "what_was_done": [
                 {
-                    "text": f"Rendered HTML report for build #{inp.build_number}",
+                    "text": f"Summarized QA report for build #{inp.build_number}",
                     "source": f"jenkins:#{inp.build_number}",
                 }
             ],
@@ -408,8 +555,9 @@ def live_write_report(inp: ReportWriterAgentInput, runtime: AgentRuntime) -> dic
             "what_is_still_open": [],
         },
     }
-    user_prompt = REPORT_USER_TEMPLATE.format(
+    user_prompt = prompt.user_template.format(
         run_id=inp.run_id,
+        product_summary=_product_summary(runtime),
         repo_ref=inp.repo_ref,
         build_number=inp.build_number,
         environment_ok=inp.environment_ok,
@@ -426,16 +574,35 @@ def live_write_report(inp: ReportWriterAgentInput, runtime: AgentRuntime) -> dic
     raw = call_json_agent(
         runtime,
         tier="cheap",
-        system_prompt=REPORT_SYSTEM_PROMPT,
+        system_prompt=prompt.system_prompt,
         user_prompt=user_prompt,
-        output_model=ReportWriterAgentOutput,
+        output_model=_ReportSummaryPayload,
     )
-    validated = ReportWriterAgentOutput.model_validate(raw)
-    runtime.reports_dir.mkdir(parents=True, exist_ok=True)
-    html_file = runtime.reports_dir / f"{inp.run_id}.html"
-    json_file = runtime.reports_dir / f"{inp.run_id}.json"
-    drilldown = {
+    summary_payload = _ReportSummaryPayload.model_validate(raw)
+
+    product_name = runtime.product.display_name if runtime.product else "Generic Enterprise Product"
+    html_report = _render_qa_report_html(
+        templates_dir=runtime.templates_dir,
+        run_id=inp.run_id,
+        product_name=product_name,
+        repo_ref=inp.repo_ref,
+        build_number=inp.build_number,
+        environment_ok=inp.environment_ok,
+        total_tests=inp.total_tests,
+        failed_tests=inp.failed_tests,
+        failure_groups=inp.failure_groups,
+        flaky_tests=inp.flaky_tests,
+        report_summary=summary_payload.report_summary,
+        recommended_actions=summary_payload.recommended_actions,
+        prompt_version=prompt.version,
+    )
+
+    drilldown: dict[str, Any] = {
         "run_id": inp.run_id,
+        "product_id": runtime.product.product_id if runtime.product else "generic_enterprise",
+        "product_name": product_name,
+        "prompt_version": prompt.version,
+        "agent_strategy": runtime.agent_strategy,
         "repo_ref": inp.repo_ref,
         "build_number": inp.build_number,
         "environment_ok": inp.environment_ok,
@@ -443,14 +610,27 @@ def live_write_report(inp: ReportWriterAgentInput, runtime: AgentRuntime) -> dic
         "failed_tests": inp.failed_tests,
         "flaky_tests": inp.flaky_tests,
         "analyst_summary": inp.analyst_summary,
+        "report_summary": summary_payload.report_summary,
+        "recommended_actions": summary_payload.recommended_actions,
         "failure_groups": [g.model_dump(mode="json") for g in inp.failure_groups],
-        **validated.drilldown_json,
+        "tool_trace_count": len(runtime.tool_trace),
     }
-    html_file.write_text(validated.html_report, encoding="utf-8")
+
+    runtime.reports_dir.mkdir(parents=True, exist_ok=True)
+    html_file = runtime.reports_dir / f"{inp.run_id}.html"
+    json_file = runtime.reports_dir / f"{inp.run_id}.json"
+    html_file.write_text(html_report, encoding="utf-8")
     json_file.write_text(json.dumps(drilldown, indent=2), encoding="utf-8")
     runtime.report_path = str(html_file)
     runtime.drilldown_path = str(json_file)
-    return validated.model_copy(update={"drilldown_json": drilldown}).model_dump(mode="json")
+
+    output = ReportWriterAgentOutput(
+        html_report=html_report,
+        report_summary=summary_payload.report_summary,
+        drilldown_json=drilldown,
+        handoff=summary_payload.handoff,
+    )
+    return output.model_dump(mode="json")
 
 
 def _enforce_deterministic_review(
@@ -458,8 +638,6 @@ def _enforce_deterministic_review(
     review: TestReviewerAgentOutput,
 ) -> TestReviewerAgentOutput:
     """Prevent any LLM from approving tests that fail hard deterministic checks."""
-    from agents.test_writer import TestWriterAgentOutput
-
     writer_snapshot = TestWriterAgentOutput(
         generated_files=inp.generated_files,
         plan_summary=inp.plan_summary,
@@ -495,6 +673,160 @@ def _enforce_deterministic_review(
         f"(scorecard {scorecard.passed_count}/{scorecard.total_count})."
     )
     return review.model_copy(update={"approved": False, "fix_list": merged, "summary": summary})
+
+
+def _enforce_deterministic_analysis(
+    inp: FailureAnalystAgentInput,
+    validated: FailureAnalystAgentOutput,
+    runtime: AgentRuntime,
+) -> FailureAnalystAgentOutput:
+    """Guarantee environment and rerun-verified flaky groups are never dropped by an LLM."""
+    merged_flaky = list(dict.fromkeys([*runtime.flaky_from_rerun, *validated.flaky_tests]))
+    for case in inp.failures:
+        if case.rerun_status == "passed" and case.test_id not in merged_flaky:
+            merged_flaky.append(case.test_id)
+
+    groups = list(validated.failure_groups)
+    if not inp.environment_ok and not any(g.category == "environment" for g in groups):
+        groups.append(
+            FailureGroup(
+                group_id="env-auto-1",
+                root_cause=inp.environment_error or "Environment failure (install/launch/agent).",
+                category="environment",
+                confidence="high",
+                test_ids=["environment::setup"],
+                evidence=f"jenkins:#{inp.build_number}",
+                suggested_owner="devops-release",
+            )
+        )
+
+    if merged_flaky and not any(g.category == "flaky" for g in groups):
+        groups.append(
+            FailureGroup(
+                group_id="flaky-auto-1",
+                root_cause="Test(s) failed initially and passed on rerun or matched flaky notes.",
+                category="flaky",
+                confidence="high",
+                test_ids=list(merged_flaky),
+                evidence=f"jenkins:#{inp.build_number} (rerun passed)",
+                suggested_owner="qa-automation",
+            )
+        )
+
+    return validated.model_copy(
+        update={
+            "environment_ok": inp.environment_ok,
+            "failure_groups": groups,
+            "flaky_tests": merged_flaky,
+        }
+    )
+
+
+def _render_qa_report_html(
+    *,
+    templates_dir: Path,
+    run_id: str,
+    product_name: str,
+    repo_ref: str,
+    build_number: int,
+    environment_ok: bool,
+    total_tests: int,
+    failed_tests: int,
+    failure_groups: list[FailureGroup],
+    flaky_tests: list[str],
+    report_summary: str,
+    recommended_actions: list[str],
+    prompt_version: str,
+) -> str:
+    env = Environment(
+        loader=FileSystemLoader(str(templates_dir)),
+        autoescape=select_autoescape(["html", "j2", "xml"]),
+    )
+    template = env.get_template("qa_report.html.j2")
+    return template.render(
+        run_id=run_id,
+        product_name=product_name,
+        repo_ref=repo_ref,
+        build_number=build_number,
+        environment_ok=environment_ok,
+        total_tests=total_tests,
+        failed_tests=failed_tests,
+        failure_groups=[g.model_dump(mode="json") for g in failure_groups],
+        flaky_tests=flaky_tests,
+        report_summary=report_summary,
+        recommended_actions=recommended_actions,
+        prompt_version=prompt_version,
+    )
+
+
+def _parse_json_object(raw_text: str) -> dict[str, Any]:
+    cleaned = raw_text.strip()
+    fence_match = _CODE_FENCE_RE.match(cleaned)
+    if fence_match:
+        cleaned = fence_match.group(1).strip()
+
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError as first_exc:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end > start:
+            try:
+                parsed = json.loads(cleaned[start : end + 1])
+            except json.JSONDecodeError:
+                snippet = raw_text.strip()[:200]
+                raise LLMError(
+                    f"Model did not return valid JSON ({first_exc.msg}): {snippet}"
+                ) from first_exc
+        else:
+            snippet = raw_text.strip()[:200]
+            raise LLMError(
+                f"Model did not return valid JSON ({first_exc.msg}): {snippet}"
+            ) from first_exc
+
+    if not isinstance(parsed, dict):
+        raise LLMError("Model returned valid JSON, but expected a top-level JSON object.")
+    return parsed
+
+
+def _extract_final_ai_text(messages: list[Any]) -> str:
+    for msg in reversed(messages):
+        if isinstance(msg, AIMessage) and msg.content:
+            return str(msg.content)
+    return ""
+
+
+def _is_tool_unsupported_error(exc: Exception) -> bool:
+    if isinstance(exc, NotImplementedError):
+        return True
+    text = str(exc).lower()
+    markers = (
+        "does not support tools",
+        "tools are not supported",
+        "tool calling",
+        "unsupported parameter: 'tools'",
+        'unknown field "tools"',
+        "unrecognized request argument",
+        "not support tool",
+    )
+    return any(m in text for m in markers) or ("400" in text and "tool" in text)
+
+
+def _format_tool_findings(entries: list[dict[str, Any]]) -> str:
+    lines = []
+    for entry in entries:
+        if entry.get("tool") == "system:fallback":
+            continue
+        lines.append(
+            f"- {entry.get('tool')}({entry.get('input', '')}) -> {entry.get('preview', '')}"
+        )
+    return "\n".join(lines[:10])
+
+
+def _product_summary(runtime: AgentRuntime) -> str:
+    if runtime.product is not None:
+        return runtime.product.summary()
+    return "Generic Enterprise Product (id=generic_enterprise, type=hybrid)"
 
 
 def _format_notes(notes: dict[str, str]) -> str:

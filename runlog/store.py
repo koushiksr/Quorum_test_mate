@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS runs (
     status TEXT NOT NULL,
     trigger TEXT NOT NULL,
     repo_ref TEXT NOT NULL,
+    product_id TEXT NOT NULL DEFAULT '',
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    tests_repo TEXT NOT NULL DEFAULT '',
+    pushed_branch TEXT NOT NULL DEFAULT '',
+    pr_url TEXT NOT NULL DEFAULT '',
     started_at TEXT NOT NULL,
     finished_at TEXT,
     duration_ms REAL NOT NULL DEFAULT 0.0,
@@ -101,7 +106,16 @@ class RunLogStore(Protocol):
 
     def get_run(self, run_id: str) -> RunDetail | None: ...
 
-    def list_runs(self, limit: int = 20) -> list[RunRecord]: ...
+    def list_runs(self, limit: int = 20, tag: str | None = None) -> list[RunRecord]: ...
+
+    def update_run_publish(
+        self,
+        run_id: str,
+        *,
+        tests_repo: str,
+        pushed_branch: str,
+        pr_url: str,
+    ) -> None: ...
 
     def record_feedback(self, feedback: FeedbackRecord) -> None: ...
 
@@ -141,9 +155,22 @@ class SqliteRunLogStore:
             conn.close()
 
     def initialize(self) -> None:
-        """Create tables if they do not exist."""
+        """Create tables if they do not exist and migrate older runs schemas safely."""
         with self._connect() as conn:
             conn.executescript(_SCHEMA_SQL)
+            existing_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+            }
+            migrations = (
+                ("product_id", "TEXT NOT NULL DEFAULT ''"),
+                ("tags_json", "TEXT NOT NULL DEFAULT '[]'"),
+                ("tests_repo", "TEXT NOT NULL DEFAULT ''"),
+                ("pushed_branch", "TEXT NOT NULL DEFAULT ''"),
+                ("pr_url", "TEXT NOT NULL DEFAULT ''"),
+            )
+            for col_name, col_def in migrations:
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE runs ADD COLUMN {col_name} {col_def}")
 
     def create_run(self, run: RunRecord) -> None:
         """Insert a newly started run record."""
@@ -151,20 +178,47 @@ class SqliteRunLogStore:
             conn.execute(
                 """
                 INSERT INTO runs (
-                    run_id, status, trigger, repo_ref, started_at, finished_at, duration_ms, error
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    run_id, status, trigger, repo_ref, product_id, tags_json,
+                    tests_repo, pushed_branch, pr_url, started_at, finished_at, duration_ms, error
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     run.run_id,
                     run.status.value,
                     run.trigger,
                     run.repo_ref,
+                    run.product_id,
+                    json.dumps(run.tags),
+                    run.tests_repo,
+                    run.pushed_branch,
+                    run.pr_url,
                     _to_iso(run.started_at),
                     _to_iso(run.finished_at) if run.finished_at else None,
                     run.duration_ms,
                     run.error,
                 ),
             )
+
+    def update_run_publish(
+        self,
+        run_id: str,
+        *,
+        tests_repo: str,
+        pushed_branch: str,
+        pr_url: str,
+    ) -> None:
+        """Record destination test repository, branch, and PR URL for a run."""
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                UPDATE runs
+                SET tests_repo = ?, pushed_branch = ?, pr_url = ?
+                WHERE run_id = ?
+                """,
+                (tests_repo, pushed_branch, pr_url, run_id),
+            )
+            if cur.rowcount == 0:
+                raise KeyError(f"Unknown run_id: {run_id}")
 
     def finish_run(
         self,
@@ -253,14 +307,23 @@ class SqliteRunLogStore:
             steps=[_row_to_step(row) for row in step_rows],
         )
 
-    def list_runs(self, limit: int = 20) -> list[RunRecord]:
-        """List recent runs ordered newest first."""
+    def list_runs(self, limit: int = 20, tag: str | None = None) -> list[RunRecord]:
+        """List recent runs ordered newest first, optionally filtered by an exact tag."""
         with self._connect() as conn:
+            fetch_limit = max(limit * 4, 200) if tag else limit
             rows = conn.execute(
                 "SELECT * FROM runs ORDER BY started_at DESC LIMIT ?",
-                (limit,),
+                (fetch_limit,),
             ).fetchall()
-        return [_row_to_run(row) for row in rows]
+        records = [_row_to_run(row) for row in rows]
+        if tag:
+            needle = tag.strip().lower()
+            records = [
+                r
+                for r in records
+                if any(t.lower() == needle for t in r.tags) or r.product_id.lower() == needle
+            ][:limit]
+        return records
 
     def record_feedback(self, feedback: FeedbackRecord) -> None:
         """Persist a QA verdict (real_bug, flaky, wrong_diagnosis) under a run ID."""
@@ -318,11 +381,21 @@ def _from_iso(value: str | None) -> datetime | None:
 
 
 def _row_to_run(row: sqlite3.Row) -> RunRecord:
+    raw_tags = row["tags_json"] if "tags_json" in row.keys() else "[]"
+    try:
+        parsed_tags = json.loads(raw_tags) if raw_tags else []
+    except json.JSONDecodeError:
+        parsed_tags = []
     return RunRecord(
         run_id=row["run_id"],
         status=RunStatus(row["status"]),
         trigger=row["trigger"],
         repo_ref=row["repo_ref"],
+        product_id=row["product_id"] if "product_id" in row.keys() else "",
+        tags=[str(t) for t in parsed_tags] if isinstance(parsed_tags, list) else [],
+        tests_repo=row["tests_repo"] if "tests_repo" in row.keys() else "",
+        pushed_branch=row["pushed_branch"] if "pushed_branch" in row.keys() else "",
+        pr_url=row["pr_url"] if "pr_url" in row.keys() else "",
         started_at=_from_iso(row["started_at"]) or datetime.now(UTC),
         finished_at=_from_iso(row["finished_at"]),
         duration_ms=float(row["duration_ms"]),

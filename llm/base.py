@@ -36,10 +36,41 @@ class LLMResponse(BaseModel):
     token_cost: float = Field(default=0.0, ge=0.0)
 
 
+class ToolCallRequest(BaseModel):
+    """Single tool call emitted by a tool-capable LLM turn."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    args: dict[str, Any] = Field(default_factory=dict)
+
+
+class LLMToolTurn(BaseModel):
+    """Response from one tool-enabled chat turn (used by ReAct agents)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    content: str = ""
+    tool_calls: list[ToolCallRequest] = Field(default_factory=list)
+    model_used: str = Field(min_length=1)
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    token_cost: float = Field(default=0.0, ge=0.0)
+
+
 class LLMClient(Protocol):
     """Minimal model interface so Testmate can swap providers or internal models."""
 
     def generate(self, request: LLMRequest) -> LLMResponse: ...
+
+    def generate_with_tools(
+        self,
+        *,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        temperature: float = 0.0,
+    ) -> LLMToolTurn: ...
 
 
 def compute_token_cost(

@@ -7,12 +7,19 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
+from dotenv import load_dotenv
 from pydantic import BaseModel, ConfigDict, Field
 
 from agents.failure_analyst import FailureAnalystAgentInput, FailureAnalystAgentOutput
 from agents.test_writer import TestWriterAgentInput, TestWriterAgentOutput
-from manager.agent_steps import AgentRuntime, live_analyze_failures, live_write_tests
+from manager.agent_steps import (
+    AgentRuntime,
+    AgentStrategy,
+    live_analyze_failures,
+    live_write_tests,
+)
 from manager.notes import load_notes
+from manager.products import load_product, merge_product_notes
 from manager.test_writer_eval import evaluate_test_writer_output
 
 
@@ -34,6 +41,8 @@ class EvalReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["mock", "live"]
+    agent_strategy: str = "auto"
+    prompt_version: str = "latest"
     passed_cases: int = Field(ge=0)
     total_cases: int = Field(ge=0)
     average_score: float = Field(ge=0.0, le=1.0)
@@ -46,11 +55,33 @@ def run_evals(
     mode: Literal["mock", "live"] = "mock",
     runtime: AgentRuntime | None = None,
     notes_dir: str | Path = "notes",
+    agent_strategy: AgentStrategy | None = None,
+    prompt_version: str | None = None,
+    product_id: str | None = None,
 ) -> EvalReport:
     """Load golden cases, score agent outputs (baseline mock or live LLM), and summarize."""
     case_files = sorted(Path(cases_dir).glob("*.json"))
-    active_runtime = runtime or AgentRuntime(notes_dir=Path(notes_dir))
-    notes_map, _ = load_notes(notes_dir=notes_dir)
+    product = load_product(product_id) if product_id else None
+    if runtime is None:
+        kwargs: dict[str, Any] = {"notes_dir": Path(notes_dir), "product": product}
+        if agent_strategy is not None:
+            kwargs["agent_strategy"] = agent_strategy
+        if prompt_version is not None:
+            kwargs["prompt_version"] = prompt_version
+        active_runtime = AgentRuntime(**kwargs)
+    else:
+        active_runtime = runtime
+        if agent_strategy is not None:
+            active_runtime.agent_strategy = agent_strategy
+        if prompt_version is not None:
+            active_runtime.prompt_version = prompt_version
+        if product is not None:
+            active_runtime.product = product
+
+    if active_runtime.product is not None:
+        notes_map = merge_product_notes(active_runtime.product, shared_notes_dir=notes_dir)
+    else:
+        notes_map, _ = load_notes(notes_dir=notes_dir)
 
     results: list[CaseScore] = []
     for path in case_files:
@@ -67,6 +98,8 @@ def run_evals(
     avg = round(sum(r.score for r in results) / len(results), 4) if results else 0.0
     return EvalReport(
         mode=mode,
+        agent_strategy=active_runtime.agent_strategy,
+        prompt_version=active_runtime.prompt_version,
         passed_cases=passed,
         total_cases=len(results),
         average_score=avg,
@@ -186,15 +219,39 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--cases-dir", default="evals/cases", help="Directory of eval JSON cases.")
     parser.add_argument("--notes-dir", default="notes", help="Markdown memory notes folder.")
+    parser.add_argument(
+        "--agent-strategy",
+        choices=("auto", "react", "single_shot"),
+        default=None,
+        help="Specialist execution strategy (auto, react, or single_shot).",
+    )
+    parser.add_argument(
+        "--prompt-version",
+        default=None,
+        help="External prompt version to evaluate (e.g. v1, v2, latest).",
+    )
+    parser.add_argument(
+        "--product",
+        default=None,
+        help="Optional product profile ID under products/ to merge product notes.",
+    )
     parser.add_argument("--json", action="store_true", dest="as_json", help="Output JSON report.")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     """Execute the eval scoring CLI and exit 0 only when all cases pass."""
+    load_dotenv()
     parser = build_parser()
     args = parser.parse_args(argv)
-    report = run_evals(cases_dir=args.cases_dir, mode=args.mode, notes_dir=args.notes_dir)
+    report = run_evals(
+        cases_dir=args.cases_dir,
+        mode=args.mode,
+        notes_dir=args.notes_dir,
+        agent_strategy=args.agent_strategy,
+        prompt_version=args.prompt_version,
+        product_id=args.product,
+    )
 
     if args.as_json:
         print(report.model_dump_json(indent=2))
@@ -202,7 +259,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"Evals ({report.mode}): {report.passed_cases}/{report.total_cases} cases passed "
-        f"(avg score: {report.average_score:.2f})"
+        f"(avg score: {report.average_score:.2f}, strategy={report.agent_strategy}, "
+        f"prompt={report.prompt_version})"
     )
     for case in report.cases:
         badge = "[PASS]" if case.passed else "[FAIL]"

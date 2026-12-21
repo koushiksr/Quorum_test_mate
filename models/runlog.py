@@ -70,7 +70,7 @@ class StepRecord(BaseModel):
 
 
 class RunRecord(BaseModel):
-    """Top-level metadata and outcome for one Testmate run."""
+    """Top-level metadata, categorization tags, and outcome for one Testmate run."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -78,6 +78,11 @@ class RunRecord(BaseModel):
     status: RunStatus
     trigger: str = "manual"
     repo_ref: str = "HEAD"
+    product_id: str = ""
+    tags: list[str] = Field(default_factory=list)
+    tests_repo: str = ""
+    pushed_branch: str = ""
+    pr_url: str = ""
     started_at: datetime
     finished_at: datetime | None = None
     duration_ms: float = Field(default=0.0, ge=0.0)

@@ -12,6 +12,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from manager.agent_steps import AgentRuntime
+from manager.products import load_product
 from manager.tracing import format_tracing_status, get_tracing_config
 from manager.workflow import PIPELINE_STEPS, WorkflowState, get_workflow_mermaid, run_workflow
 from models.contracts import FaultInjection, RunRequest
@@ -61,6 +62,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--notes-dir",
         default="notes",
         help="Folder containing Markdown memory notes (default: notes).",
+    )
+    parser.add_argument(
+        "--product",
+        default=None,
+        help="Product profile ID under products/ (e.g. ai_job_bot, windows_desktop_sample).",
+    )
+    parser.add_argument(
+        "--agent-strategy",
+        choices=("auto", "react", "single_shot"),
+        default=None,
+        help="Specialist execution strategy (default: TESTMATE_AGENT_STRATEGY or auto).",
+    )
+    parser.add_argument(
+        "--prompt-version",
+        default=None,
+        help="External prompt version under prompts/<agent>/ (e.g. v1 or latest).",
+    )
+    parser.add_argument(
+        "--repo-dir",
+        default=None,
+        help="Optional local repository root for read-only ReAct inspection tools.",
     )
     parser.add_argument(
         "--fail-step",
@@ -140,14 +162,26 @@ def main(argv: list[str] | None = None) -> int:
         else None
     )
     store = SqliteRunLogStore(db_path=args.db)
-    runtime = AgentRuntime(
-        notes_dir=Path(args.notes_dir),
-        commit_repo_dir=Path(args.commit_repo) if args.commit_repo else None,
-        push_branch=args.push_branch,
-    )
+    product = load_product(args.product) if args.product else None
+    repo_ref = args.repo_ref
+    if repo_ref == "HEAD" and product is not None:
+        repo_ref = product.repo_ref
+    runtime_kwargs: dict[str, object] = {
+        "notes_dir": Path(args.notes_dir),
+        "commit_repo_dir": Path(args.commit_repo) if args.commit_repo else None,
+        "push_branch": args.push_branch,
+        "product": product,
+        "repo_dir": Path(args.repo_dir) if args.repo_dir else None,
+        "store": store,
+    }
+    if args.agent_strategy is not None:
+        runtime_kwargs["agent_strategy"] = args.agent_strategy
+    if args.prompt_version is not None:
+        runtime_kwargs["prompt_version"] = args.prompt_version
+    runtime = AgentRuntime(**runtime_kwargs)  # type: ignore[arg-type]
     approval_cb = _prompt_human_approval if args.require_approval else None
     result = run_workflow(
-        RunRequest(repo_ref=args.repo_ref, diff_text=diff_text),
+        RunRequest(repo_ref=repo_ref, diff_text=diff_text),
         mode=args.mode,
         store=store,
         fault=fault,
@@ -170,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nReport   : {runtime.report_path}")
         if runtime.drilldown_path:
             print(f"Drilldown: {runtime.drilldown_path}")
+        if runtime.trace_path:
+            print(f"ToolTrace: {runtime.trace_path} ({len(runtime.tool_trace)} call(s))")
         print(f"Tracing  : {trace_status}")
         print()
     db_flag = f" --db {args.db}" if args.db else ""

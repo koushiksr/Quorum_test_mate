@@ -1,0 +1,1959 @@
+{
+  "products": [
+    {
+      "product_id": "ai_job_bot",
+      "display_name": "JobFlux AI (ai_job_bot)",
+      "description": "Next.js web application and API portal (koushiksr/ai_job_bot) tested with Selenium and requests/httpx.",
+      "product_type": "hybrid",
+      "test_stack": [
+        "pytest",
+        "selenium",
+        "requests"
+      ],
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "repo_url": "https://github.com/koushiksr/ai_job_bot",
+      "tests_repo_url": "https://github.com/koushiksr/testmate-tests-web-selenium",
+      "jenkins_job": "testmate-ai-job-bot",
+      "jenkins_agent_label": "windows-clean",
+      "base_url_env": "APP_BASE_URL",
+      "branch_prefix": "testmate/ai-job-bot",
+      "require_human_approval": false,
+      "owner_team": "web-qa",
+      "notes_dir": "products/ai_job_bot/notes",
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ]
+    },
+    {
+      "product_id": "generic_enterprise",
+      "display_name": "Generic Enterprise Product",
+      "description": "Flexible fallback profile for any custom repository, branch, and git diff provided at runtime.",
+      "product_type": "hybrid",
+      "test_stack": [
+        "pytest",
+        "pywinauto",
+        "selenium",
+        "requests"
+      ],
+      "repo_ref": "HEAD",
+      "repo_url": "",
+      "tests_repo_url": "https://github.com/koushiksr/testmate-tests-api",
+      "jenkins_job": "testmate",
+      "jenkins_agent_label": "windows-clean",
+      "base_url_env": "APP_BASE_URL",
+      "branch_prefix": "testmate",
+      "require_human_approval": false,
+      "owner_team": "qa-platform",
+      "notes_dir": null,
+      "tests_repo": "koushiksr/testmate-tests-api",
+      "tags": [
+        "product:generic_enterprise",
+        "stack:pytest",
+        "stack:pywinauto",
+        "stack:selenium",
+        "stack:requests"
+      ]
+    },
+    {
+      "product_id": "windows_desktop_sample",
+      "display_name": "Windows Desktop App (Sample)",
+      "description": "Enterprise Windows desktop product tested with pywinauto on a clean Windows Jenkins agent.",
+      "product_type": "desktop",
+      "test_stack": [
+        "pytest",
+        "pywinauto"
+      ],
+      "repo_ref": "main",
+      "repo_url": "",
+      "tests_repo_url": "https://github.com/koushiksr/testmate-tests-windows-desktop",
+      "jenkins_job": "testmate-windows-desktop",
+      "jenkins_agent_label": "windows-clean",
+      "base_url_env": "APP_EXE_PATH",
+      "branch_prefix": "testmate/windows-desktop",
+      "require_human_approval": true,
+      "owner_team": "desktop-qa",
+      "notes_dir": "products/windows_desktop_sample/notes",
+      "tests_repo": "koushiksr/testmate-tests-windows-desktop",
+      "tags": [
+        "product:windows_desktop_sample",
+        "stack:pytest",
+        "stack:pywinauto"
+      ]
+    }
+  ],
+  "prompts": {
+    "failure_analyst": [
+      "v1"
+    ],
+    "report_writer": [
+      "v1"
+    ],
+    "test_reviewer": [
+      "v1"
+    ],
+    "test_writer": [
+      "v1"
+    ]
+  },
+  "test_repos": [
+    {
+      "name": "koushiksr/testmate-tests-web-selenium",
+      "url": "https://github.com/koushiksr/testmate-tests-web-selenium",
+      "stack": "pytest \u00b7 Selenium \u00b7 requests",
+      "scope": "Web & Hybrid apps (e.g. Next.js, React)"
+    },
+    {
+      "name": "koushiksr/testmate-tests-windows-desktop",
+      "url": "https://github.com/koushiksr/testmate-tests-windows-desktop",
+      "stack": "pytest \u00b7 pywinauto",
+      "scope": "Windows desktop clients"
+    },
+    {
+      "name": "koushiksr/testmate-tests-api",
+      "url": "https://github.com/koushiksr/testmate-tests-api",
+      "stack": "pytest \u00b7 requests \u00b7 httpx",
+      "scope": "API & backend services"
+    }
+  ],
+  "runs": [
+    {
+      "run_id": "run-20261221-163224-7e9b9834",
+      "status": "failed",
+      "trigger": "ui:generic_enterprise",
+      "repo_ref": "HEAD",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 504734.88,
+      "started_at": "2026-12-21T16:32:24.205930+00:00",
+      "error": "Step 'review_tests' failed: LLMError: openai/qwen2.5:3b request failed: [Errno 61] Connection refused (input: {\"run_id\": \"run-20261221-163224-7e9b9834\", \"repo_ref\": \"HEAD\", \"diff_text\": \"(empty diff)\", \"generated_files\": [{\"path\": \"tests/te",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 1481,
+          "output_tokens": 280,
+          "token_cost": 0.0,
+          "duration_ms": 158435.55,
+          "handoff_note": "Generated test file `tests/test_app_layout.py` with placeholder test function for app layout testing [source: git:HEAD]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 1492,
+          "output_tokens": 295,
+          "token_cost": 0.0,
+          "duration_ms": 128463.97,
+          "handoff_note": "Reviewed the generated test file `tests/test_app_layout.py` and found a missing window title and AutomationId for the application. The test file lacks specific test logic and assertions. [source: notes/test_conventions.md]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 1669,
+          "output_tokens": 276,
+          "token_cost": 0.0,
+          "duration_ms": 157015.72,
+          "handoff_note": "Generated test file `tests/test_app_layout.py` with placeholder assertions for real test function. [source: git:HEAD]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "review_tests",
+          "status": "failed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 60638.66,
+          "handoff_note": "",
+          "error": "Step 'review_tests' failed: LLMError: openai/qwen2.5:3b request failed: [Errno 61] Connection refused (input: {\"run_id\": \"run-20261221-163224-7e9b9834\", \"repo_ref\": \"HEAD\", \"diff_text\": \"(empty diff)\", \"generated_files\": [{\"path\": \"tests/test_app_layout.py\", \"content\": \"from pywinauto.application im"
+        },
+        {
+          "step_order": 5,
+          "step_name": "run_jenkins",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 6,
+          "step_name": "analyze_failures",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 7,
+          "step_name": "write_report",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        }
+      ],
+      "tool_trace": [
+        {
+          "agent": "review_tests",
+          "tool": "system:fallback",
+          "input": "react->single_shot (schema_refinement)",
+          "preview": "openai/qwen2.5:3b request failed: Server disconnected without sending a response."
+        }
+      ]
+    },
+    {
+      "run_id": "run-20261221-163223-492ee367",
+      "status": "failed",
+      "trigger": "ui:generic_enterprise",
+      "repo_ref": "HEAD",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 505773.6,
+      "started_at": "2026-12-21T16:32:23.213396+00:00",
+      "error": "Step 'review_tests' failed: LLMError: openai/qwen2.5:3b request failed: [Errno 61] Connection refused (input: {\"run_id\": \"run-20261221-163223-492ee367\", \"repo_ref\": \"HEAD\", \"diff_text\": \"(empty diff)\", \"generated_files\": [{\"path\": \"tests/te",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 1480,
+          "output_tokens": 280,
+          "token_cost": 0.0,
+          "duration_ms": 123447.17,
+          "handoff_note": "Generated test file `tests/test_app_layout.py` with placeholder test function for app layout testing [source: git:HEAD]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 1491,
+          "output_tokens": 295,
+          "token_cost": 0.0,
+          "duration_ms": 128707.57,
+          "handoff_note": "Reviewed the generated test file `tests/test_app_layout.py` and found a missing window title and AutomationId for the application. The test file lacks specific test logic and assertions. [source: notes/test_conventions.md]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 1668,
+          "output_tokens": 280,
+          "token_cost": 0.0,
+          "duration_ms": 152588.01,
+          "handoff_note": "Generated test file `tests/test_app_layout.py` with placeholder assertions for real test function. [source: git:HEAD]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "review_tests",
+          "status": "failed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 100763.81,
+          "handoff_note": "",
+          "error": "Step 'review_tests' failed: LLMError: openai/qwen2.5:3b request failed: [Errno 61] Connection refused (input: {\"run_id\": \"run-20261221-163223-492ee367\", \"repo_ref\": \"HEAD\", \"diff_text\": \"(empty diff)\", \"generated_files\": [{\"path\": \"tests/test_app_layout.py\", \"content\": \"from pywinauto.application im"
+        },
+        {
+          "step_order": 5,
+          "step_name": "run_jenkins",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 6,
+          "step_name": "analyze_failures",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 7,
+          "step_name": "write_report",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        }
+      ],
+      "tool_trace": [
+        {
+          "agent": "review_tests",
+          "tool": "system:fallback",
+          "input": "react->single_shot (schema_refinement)",
+          "preview": "openai/qwen2.5:3b request failed: Server disconnected without sending a response."
+        }
+      ]
+    },
+    {
+      "run_id": "run-20261221-163202-4ab5d6ff",
+      "status": "failed",
+      "trigger": "ui:ai_job_bot",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 526748.66,
+      "started_at": "2026-12-21T16:32:02.203874+00:00",
+      "error": "Step 'write_tests' failed: LLMError: openai/qwen2.5:3b request failed: [Errno 61] Connection refused (input: {\"run_id\": \"run-20261221-163202-4ab5d6ff\", \"repo_ref\": \"koushiksr/ai_job_bot@17ce97b\", \"diff_text\": \"diff --git a/src/app/api/admin",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 3226,
+          "output_tokens": 692,
+          "token_cost": 0.0,
+          "duration_ms": 112650.55,
+          "handoff_note": "Generated test file `test_send_dispatch_report.py` that tests the API route for sending dispatch report with different candidate details and error details. [source: git:koushiksr/ai_job_bot@17ce97b]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "qwen2.5:3b",
+          "input_tokens": 6960,
+          "output_tokens": 495,
+          "token_cost": 0.0,
+          "duration_ms": 264861.99,
+          "handoff_note": "Reviewed generated tests and found missing environment variables and issues with test conventions. [source: review:loop-1]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "write_tests",
+          "status": "failed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 148995.16,
+          "handoff_note": "",
+          "error": "Step 'write_tests' failed: LLMError: openai/qwen2.5:3b request failed: [Errno 61] Connection refused (input: {\"run_id\": \"run-20261221-163202-4ab5d6ff\", \"repo_ref\": \"koushiksr/ai_job_bot@17ce97b\", \"diff_text\": \"diff --git a/src/app/api/admin/send-dispatch-report/route.ts b/src/app/api/admin/send-disp"
+        },
+        {
+          "step_order": 4,
+          "step_name": "run_jenkins",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'write_tests' failed."
+        },
+        {
+          "step_order": 5,
+          "step_name": "analyze_failures",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'write_tests' failed."
+        },
+        {
+          "step_order": 6,
+          "step_name": "write_report",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'write_tests' failed."
+        }
+      ],
+      "tool_trace": [
+        {
+          "agent": "review_tests",
+          "tool": "system:fallback",
+          "input": "react->single_shot (schema_refinement)",
+          "preview": "1 validation error for TestReviewerAgentOutput\nhandoff\n  Field required [type=missing, input_value={'approved': False, 'fix_... the test conventions.'}, input_type=dict]\n    For fu"
+        },
+        {
+          "agent": "write_tests",
+          "tool": "system:fallback",
+          "input": "react->single_shot (schema_refinement)",
+          "preview": "openai/qwen2.5:3b request failed: Server disconnected without sending a response."
+        }
+      ]
+    },
+    {
+      "run_id": "run-20261219-201256-c258f14b",
+      "status": "failed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 63.18,
+      "started_at": "2026-12-19T20:12:56.769215+00:00",
+      "error": "Step 'review_tests' rejected generated tests after 2 fix loop(s): Replace placeholder assertion with a real check tied to the diff.",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.62,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.29,
+          "handoff_note": "Rejected placeholder tests with 1 fix item [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.25,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.25,
+          "handoff_note": "Rejected placeholder tests with 1 fix item [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.26,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 6,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.36,
+          "handoff_note": "Rejected placeholder tests with 1 fix item [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 7,
+          "step_name": "run_jenkins",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 8,
+          "step_name": "analyze_failures",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 9,
+          "step_name": "write_report",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-201203-fb3786b8",
+      "status": "failed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 71.47,
+      "started_at": "2026-12-19T20:12:03.087351+00:00",
+      "error": "Step 'review_tests' rejected generated tests after 2 fix loop(s): Replace placeholder assertion with a real check tied to the diff.",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 2.23,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.37,
+          "handoff_note": "Rejected placeholder tests with 1 fix item [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.32,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.31,
+          "handoff_note": "Rejected placeholder tests with 1 fix item [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.3,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 6,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.3,
+          "handoff_note": "Rejected placeholder tests with 1 fix item [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 7,
+          "step_name": "run_jenkins",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 8,
+          "step_name": "analyze_failures",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        },
+        {
+          "step_order": 9,
+          "step_name": "write_report",
+          "status": "skipped",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.0,
+          "handoff_note": "",
+          "error": "Skipped because step 'review_tests' failed."
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-181809-08837bbd",
+      "status": "passed",
+      "trigger": "manual-write-tests",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 6917.46,
+      "started_at": "2026-12-19T18:18:09.813174+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "tinyllama",
+          "input_tokens": 1026,
+          "output_tokens": 283,
+          "token_cost": 0.0,
+          "duration_ms": 6866.59,
+          "handoff_note": "<summary of generated test file(s)> [source: git:koushiksr/ai_job_bot@17ce97b]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-181440-6afff84c",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "HEAD",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 55.37,
+      "started_at": "2026-12-19T18:14:40.818580+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 2.97,
+          "handoff_note": "Drafted 1 placeholder test plan for HEAD [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.02,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.63,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.53,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.45,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-181440-6afff84c [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-181212-bb64d837",
+      "status": "passed",
+      "trigger": "manual-write-tests",
+      "repo_ref": "HEAD",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 5709.26,
+      "started_at": "2026-12-19T18:12:12.055437+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "tinyllama",
+          "input_tokens": 1026,
+          "output_tokens": 248,
+          "token_cost": 0.0,
+          "duration_ms": 5647.31,
+          "handoff_note": "Generated pytest file(s) [source: git:HEAD]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-181128-21f71987",
+      "status": "passed",
+      "trigger": "manual-write-tests",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 6788.84,
+      "started_at": "2026-12-19T18:11:28.154697+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "tinyllama",
+          "input_tokens": 1026,
+          "output_tokens": 310,
+          "token_cost": 0.0,
+          "duration_ms": 6727.42,
+          "handoff_note": "Generated pytest file(s) [source: git:koushiksr/ai_job_bot@17ce97b]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-180137-6403f779",
+      "status": "passed",
+      "trigger": "manual-write-tests",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 6573.16,
+      "started_at": "2026-12-19T18:01:37.838115+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "tinyllama",
+          "input_tokens": 1026,
+          "output_tokens": 310,
+          "token_cost": 0.0,
+          "duration_ms": 6509.76,
+          "handoff_note": "Generated pytest file(s) [source: git:koushiksr/ai_job_bot@17ce97b]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-175929-0b4a5086",
+      "status": "failed",
+      "trigger": "manual-write-tests",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 19158.64,
+      "started_at": "2026-12-19T17:59:29.519576+00:00",
+      "error": "Step 'write_tests' failed: output schema check failed: generated_files: Field required; plan_summary: Field required; handoff: Field required; $defs: Extra inputs are not permitted (input: {\"run_id\": \"run-20261219-175929-0b4a5086\", \"repo_re",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "failed",
+          "model_used": "tinyllama",
+          "input_tokens": 1026,
+          "output_tokens": 1079,
+          "token_cost": 0.0,
+          "duration_ms": 19105.36,
+          "handoff_note": "",
+          "error": "Step 'write_tests' failed: output schema check failed: generated_files: Field required; plan_summary: Field required; handoff: Field required; $defs: Extra inputs are not permitted (input: {\"run_id\": \"run-20261219-175929-0b4a5086\", \"repo_ref\": \"koushiksr/ai_job_bot@17ce97b\", \"diff_text\": \"diff --git"
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-175337-e30bc71e",
+      "status": "failed",
+      "trigger": "manual-write-tests",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 48.27,
+      "started_at": "2026-12-19T17:53:37.106906+00:00",
+      "error": "Step 'write_tests' failed: LLMError: LLM_STRONG_MODEL is not set for tier 'strong'. Configure it in .env. (input: {\"run_id\": \"run-20261219-175337-e30bc71e\", \"repo_ref\": \"koushiksr/ai_job_bot@17ce97b\", \"diff_text\": \"diff --git a/src/app/api/",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "failed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.72,
+          "handoff_note": "",
+          "error": "Step 'write_tests' failed: LLMError: LLM_STRONG_MODEL is not set for tier 'strong'. Configure it in .env. (input: {\"run_id\": \"run-20261219-175337-e30bc71e\", \"repo_ref\": \"koushiksr/ai_job_bot@17ce97b\", \"diff_text\": \"diff --git a/src/app/api/admin/send-dispatch-report/route.ts b/src/app/api/admin/send"
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-175040-22de06df",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 57.16,
+      "started_at": "2026-12-19T17:50:40.099087+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.79,
+          "handoff_note": "Drafted 1 placeholder test plan for koushiksr/ai_job_bot@17ce97b [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.34,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.27,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.24,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.25,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-175040-22de06df [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-174356-eba658ba",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "koushiksr/ai_job_bot@17ce97b",
+      "product_id": "ai_job_bot",
+      "tags": [
+        "product:ai_job_bot",
+        "stack:pytest",
+        "stack:selenium",
+        "stack:requests"
+      ],
+      "tests_repo": "koushiksr/testmate-tests-web-selenium",
+      "pr_url": "",
+      "duration_ms": 78.58,
+      "started_at": "2026-12-19T17:43:56.946874+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.79,
+          "handoff_note": "Drafted 1 placeholder test plan for koushiksr/ai_job_bot@17ce97b [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.52,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.38,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.31,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.32,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-174356-eba658ba [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-173952-4e206162",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "HEAD",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 50.63,
+      "started_at": "2026-12-19T17:39:52.208135+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 2.35,
+          "handoff_note": "Drafted 1 placeholder test plan for HEAD [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.5,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.46,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.55,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.25,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-173952-4e206162 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-173930-0bd3d973",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "HEAD",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 5913.93,
+      "started_at": "2026-12-19T17:39:30.662357+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.88,
+          "handoff_note": "Drafted 1 placeholder test plan for HEAD [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.68,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.5,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.48,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.47,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-173930-0bd3d973 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-172604-a853aa25",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 55.3,
+      "started_at": "2026-12-19T17:26:04.511738+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.76,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.31,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.36,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.28,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.33,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-172604-a853aa25 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-172521-fb7792bf",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 53.9,
+      "started_at": "2026-12-19T17:25:21.727943+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.63,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.32,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.48,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.27,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.25,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-172521-fb7792bf [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-172436-c7823ab4",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 85.37,
+      "started_at": "2026-12-19T17:24:36.303340+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.65,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.3,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.33,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.26,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.28,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-172436-c7823ab4 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-172209-5d098151",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 64.82,
+      "started_at": "2026-12-19T17:22:09.688582+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 2.4,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.37,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.29,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.27,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.29,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-172209-5d098151 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-171853-745cc402",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 13.46,
+      "started_at": "2026-12-19T17:18:53.552679+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.11,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.09,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.11,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.11,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.08,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-171853-745cc402 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-171436-760f4ebf",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 54.07,
+      "started_at": "2026-12-19T17:14:36.687684+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.64,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.3,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.32,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.29,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.25,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-171436-760f4ebf [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-170901-5644dba4",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 44.9,
+      "started_at": "2026-12-19T17:09:01.217027+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.25,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.32,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.34,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.27,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.41,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-170901-5644dba4 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-170852-eb446b95",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 50.68,
+      "started_at": "2026-12-19T17:08:52.846759+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.57,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.29,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.3,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.31,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.37,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-170852-eb446b95 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    },
+    {
+      "run_id": "run-20261219-170657-98e99b94",
+      "status": "passed",
+      "trigger": "manual",
+      "repo_ref": "main",
+      "product_id": "",
+      "tags": [],
+      "tests_repo": "",
+      "pr_url": "",
+      "duration_ms": 71.64,
+      "started_at": "2026-12-19T17:06:57.742421+00:00",
+      "error": "",
+      "steps": [
+        {
+          "step_order": 1,
+          "step_name": "write_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 1.68,
+          "handoff_note": "Drafted 1 placeholder test plan for main [source: placeholder:write_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 2,
+          "step_name": "review_tests",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.31,
+          "handoff_note": "Approved 1 placeholder test file(s) [source: placeholder:review_tests]",
+          "error": ""
+        },
+        {
+          "step_order": 3,
+          "step_name": "run_jenkins",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.32,
+          "handoff_note": "Completed placeholder Jenkins build #101 with 0 failures [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 4,
+          "step_name": "analyze_failures",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.26,
+          "handoff_note": "Analyzed Jenkins build #101: 0 failure(s) [source: placeholder:jenkins#101]",
+          "error": ""
+        },
+        {
+          "step_order": 5,
+          "step_name": "write_report",
+          "status": "passed",
+          "model_used": "none",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "token_cost": 0.0,
+          "duration_ms": 0.26,
+          "handoff_note": "Prepared placeholder report path for run run-20261219-170657-98e99b94 [source: placeholder:write_report]",
+          "error": ""
+        }
+      ],
+      "tool_trace": []
+    }
+  ]
+}

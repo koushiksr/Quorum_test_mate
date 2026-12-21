@@ -2,7 +2,7 @@
 
 Enterprise multi-agent test automation suite orchestrated by **one plain-code LangGraph `StateGraph`** with bounded review/fix loops, Jenkins execution, flaky rerun detection, QA feedback verdicts, golden evals, and a Git webhook trigger.
 
-> Current status: **All 7 stages implemented** (`manager/`, `agents/`, `llm/`, `models/`, `runlog/`, `jenkins/`, `notes/`, `evals/`, `tests/`).
+> Current status: **All 7 stages + Enterprise v2 implemented** (external versioned prompts, multi-product profiles, auto repo/framework detection, independent per-stack test repos with PR publishing, bounded read-only ReAct agents, deterministic Jinja2 QA reports, FastAPI multi-product dashboard, and [GitHub Pages showcase](https://koushiksr.github.io/Quorum_test_mate/)).
 
 ## Architecture (Single LangGraph `StateGraph`)
 
@@ -21,9 +21,13 @@ flowchart TD
 
 ## Folder Layout
 
-- `manager/` — Unified LangGraph `StateGraph` (`workflow.py`), live specialist bindings + Jenkins/rerun orchestration (`agent_steps.py`), deterministic Test Writer scorecard (`test_writer_eval.py`), step runner (`runner.py`), retry rules (`retry.py`), schema validation (`validation.py`), LangSmith tracing config (`tracing.py`), LangGraph Studio entrypoints (`studio.py`), read-only notes loader (`notes.py`), placeholder steps (`steps.py`), manual CLI (`cli.py`), single-step writer CLI (`write_tests_cli.py`), and Git webhook server (`webhook.py`).
+- `manager/` — Unified LangGraph `StateGraph` (`workflow.py`), live specialist bindings + bounded ReAct loop + Jinja2 report rendering (`agent_steps.py`), strictly read-only LangChain tools (`agent_tools.py`), external prompt loader (`prompts.py`), multi-product profile loader (`products.py`), deterministic Test Writer scorecard (`test_writer_eval.py`), step runner (`runner.py`), retry rules (`retry.py`), schema validation (`validation.py`), LangSmith tracing config (`tracing.py`), LangGraph Studio entrypoints (`studio.py`), read-only notes loader (`notes.py`), placeholder steps (`steps.py`), manual CLI (`cli.py`), single-step writer CLI (`write_tests_cli.py`), and Git webhook server (`webhook.py`).
+- `prompts/` — External versioned Markdown prompts (`prompts/<agent>/v1.md`) loaded by `manager/prompts.py`.
+- `products/` — Dynamic multi-product profiles (`products/<product_id>/profile.yaml` + optional per-product `notes/*.md`) so one Testmate instance serves many desktop, web, API, or hybrid products.
+- `templates/` — Jinja2 HTML templates: autoescaped enterprise QA report (`qa_report.html.j2`) and multi-product web dashboard (`index.html.j2`).
+- `ui/` — FastAPI multi-product dashboard, REST API, live approval gates, report viewer, QA verdict form, mock eval runner, and `/webhook/git` endpoint (`app.py`).
 - `agents/` — One file per specialist holding only its prompt and typed input/output Pydantic models: `test_writer.py`, `test_reviewer.py`, `failure_analyst.py`, `report_writer.py`.
-- `llm/` — Single `LLMClient` interface (`base.py`), env-driven config/factory (`config.py`), and adapters for OpenAI/OpenAI-compatible internal/Ollama models (`openai_adapter.py`), Anthropic (`anthropic_adapter.py`), and Gemini (`gemini_adapter.py`).
+- `llm/` — Single `LLMClient` interface (`base.py`), LangChain `BaseChatModel` bridge for `create_react_agent` (`react_model.py`), env-driven config/factory (`config.py`), and tool-calling adapters for OpenAI/OpenAI-compatible internal/Ollama models (`openai_adapter.py`), Anthropic (`anthropic_adapter.py`), and Gemini (`gemini_adapter.py`).
 - `jenkins/` — Jenkins REST API client + environment-vs-test failure classifier (`client.py`), branch commit helper (`git_commit.py`), and sample clean Windows `Jenkinsfile`.
 - `models/` — Shared Pydantic v2 contracts (`contracts.py`) including sourced `HandoffNote`, plus run-log and QA verdict models (`runlog.py`).
 - `runlog/` — Storage interface (`RunLogStore`) and SQLite implementation (`store.py`, swappable to Postgres later), timeline formatter (`timeline.py`), timeline CLI (`cli.py`), and QA verdict CLI (`feedback_cli.py`).
@@ -103,6 +107,26 @@ uv run testmate-run --mode live --git-range HEAD~1..HEAD --repo-ref main --watch
 uv run testmate-webhook --host 127.0.0.1 --port 8080 --mode placeholder
 # Local dev only (unsigned):
 uv run testmate-webhook --host 127.0.0.1 --port 8080 --allow-unsigned
+```
+
+### Enterprise Multi-Product Web UI & API
+
+```bash
+uv run testmate-ui --host 127.0.0.1 --port 8000 --allow-unsigned
+```
+
+Open `http://127.0.0.1:8000` to pick a product profile (or enter a custom product), choose prompt version and agent strategy (`auto`, `react`, or `single_shot`), upload/paste a git diff, approve or reject paused runs, inspect ReAct tool traces, view autoescaped HTML/JSON QA reports, record QA verdicts, and run mock evals.
+
+### CLI Flags (Enterprise v2)
+
+```bash
+# Run against a product profile with read-only local repo tools and versioned prompts
+uv run testmate-run --mode live --product ai_job_bot --agent-strategy auto --prompt-version v1 \
+  --diff-file .testmate/ai_job_bot_latest.diff --watch
+
+# Compare eval scores across prompt versions and agent strategies
+uv run testmate-evals --mode live --agent-strategy react --prompt-version v1
+uv run testmate-evals --mode live --agent-strategy single_shot --prompt-version v1
 ```
 
 ### LangSmith Studio

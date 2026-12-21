@@ -1,0 +1,16 @@
+product_id: windows_desktop_sample
+display_name: Windows Desktop App (Sample)
+description: Enterprise Windows desktop product tested with pywinauto on a clean Windows Jenkins agent.
+product_type: desktop
+test_stack:
+  - pytest
+  - pywinauto
+repo_ref: main
+repo_url: ""
+tests_repo_url: https://github.com/koushiksr/testmate-tests-windows-desktop
+jenkins_job: testmate-windows-desktop
+jenkins_agent_label: windows-clean
+base_url_env: APP_EXE_PATH
+branch_prefix: testmate/windows-desktop
+require_human_approval: true
+owner_team: desktop-qa

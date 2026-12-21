@@ -1,0 +1,14 @@
+[
+  {
+    "agent": "review_tests",
+    "tool": "system:fallback",
+    "input": "react->single_shot (schema_refinement)",
+    "preview": "1 validation error for TestReviewerAgentOutput\nhandoff\n  Field required [type=missing, input_value={'approved': False, 'fix_... the test conventions.'}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/m"
+  },
+  {
+    "agent": "write_tests",
+    "tool": "system:fallback",
+    "input": "react->single_shot (schema_refinement)",
+    "preview": "openai/qwen2.5:3b request failed: Server disconnected without sending a response."
+  }
+]

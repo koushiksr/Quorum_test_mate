@@ -1,0 +1,18 @@
+product_id: generic_enterprise
+display_name: Generic Enterprise Product
+description: Flexible fallback profile for any custom repository, branch, and git diff provided at runtime.
+product_type: hybrid
+test_stack:
+  - pytest
+  - pywinauto
+  - selenium
+  - requests
+repo_ref: HEAD
+repo_url: ""
+tests_repo_url: https://github.com/koushiksr/testmate-tests-api
+jenkins_job: testmate
+jenkins_agent_label: windows-clean
+base_url_env: APP_BASE_URL
+branch_prefix: testmate
+require_human_approval: false
+owner_team: qa-platform

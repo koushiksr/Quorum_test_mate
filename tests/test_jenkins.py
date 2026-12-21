@@ -11,7 +11,7 @@ import pytest
 
 from jenkins.client import JenkinsClient, JenkinsConfig, classify_jenkins_result
 from jenkins.git_commit import commit_tests_to_branch
-from llm.base import LLMRequest, LLMResponse
+from llm.base import LLMRequest, LLMResponse, LLMToolTurn
 from manager.agent_steps import AgentRuntime
 from manager.workflow import run_workflow
 from models.contracts import RunRequest
@@ -169,6 +169,16 @@ def test_jenkins_client_triggers_polls_and_collects_with_rerun() -> None:
                 token_cost=0.001,
             )
 
+        def generate_with_tools(
+            self,
+            *,
+            messages: list[dict[str, object]],
+            tools: list[dict[str, object]],
+            temperature: float = 0.0,
+        ) -> LLMToolTurn:
+            del messages, tools, temperature
+            raise NotImplementedError("Single-shot fake LLM does not support tools.")
+
     handoff = {
         "from_step": "write_tests",
         "what_was_done": [{"text": "done", "source": "git:main"}],
@@ -222,9 +232,8 @@ def test_jenkins_client_triggers_polls_and_collects_with_rerun() -> None:
     )
     report_out = json.dumps(
         {
-            "html_report": "<html><body><h1>QA Report</h1></body></html>",
             "report_summary": "1 bug, 1 flaky.",
-            "drilldown_json": {},
+            "recommended_actions": ["Triage server 500 error."],
             "handoff": {**handoff, "from_step": "write_report"},
         }
     )
@@ -235,6 +244,7 @@ def test_jenkins_client_triggers_polls_and_collects_with_rerun() -> None:
         cheap_client=_FakeLLM([report_out], "cheap"),
         jenkins_client=jenkins,
         generated_dir=Path(".testmate/tmp_unused_not_created"),
+        agent_strategy="single_shot",
     )
     # Use a clean temp dir for generated/reports via pytest? Override after construction:
     import tempfile

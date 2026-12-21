@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Testmate Enterprise — Interactive Showcase</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-ink: #166534;
+      --bad-bg: #fee2e2;
+      --bad-ink: #991b1b;
+      --warn-bg: #fef3c7;
+      --warn-ink: #92400e;
+      --skip-bg: #e2e8f0;
+      --skip-ink: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    header {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--primary);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 19px; letter-spacing: -0.01em; }
+    header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .hdr-badges { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+    .hdr-pill {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: #e2e8f0;
+      text-decoration: none;
+    }
+    .hdr-pill.showcase { border-color: #38bdf8; color: #bae6fd; }
+    .notice {
+      max-width: 1360px;
+      margin: 14px auto 0;
+      padding: 10px 16px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      border-radius: 10px;
+      font-size: 12.5px;
+    }
+    .layout {
+      max-width: 1360px;
+      margin: 16px auto 32px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin: 10px 0 4px; }
+    input[type="text"], select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      color: var(--ink);
+    }
+    .inline-row { display: flex; gap: 8px; margin-top: 6px; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #0f172a; }
+    .context-card {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    .ctx-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 8px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: #dbeafe; color: #1e40af; border: none; }
+    .pill.stack { background: #dcfce7; color: #166534; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .repo-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #fcfdff; }
+    .repo-item a { font-weight: 700; font-size: 13px; color: var(--primary); text-decoration: none; }
+    .repo-item a:hover { text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: #f8fafc; }
+    tr.run-row { cursor: pointer; }
+    tr.run-row:hover { background: #f8fafc; }
+    tr.run-row.selected { background: #eff6ff; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .b-passed { background: var(--ok-bg); color: var(--ok-ink); }
+    .b-failed { background: var(--bad-bg); color: var(--bad-ink); }
+    .b-skipped { background: var(--skip-bg); color: var(--skip-ink); }
+    .b-running { background: var(--warn-bg); color: var(--warn-ink); }
+    .step-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; background: #fcfdff; }
+    .step-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+    .step-meta { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .step-err { font-size: 12px; color: var(--bad-ink); background: #fef2f2; padding: 6px 8px; border-radius: 6px; margin-top: 6px; font-family: ui-monospace, monospace; white-space: pre-wrap; }
+    .trace-box { max-height: 200px; overflow: auto; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, monospace; font-size: 11.5px; }
+    .trace-line { margin-bottom: 6px; border-bottom: 1px solid #1e293b; padding-bottom: 6px; }
+    pre.cmd { background: #0f172a; color: #e2e8f0; padding: 10px 12px; border-radius: 8px; font-size: 12px; overflow-x: auto; margin: 8px 0 0; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Testmate Enterprise</h1>
+      <div class="sub">LangGraph Multi-Agent QA Orchestrator &middot; Bounded ReAct Specialists &middot; Independent Test Repos</div>
+    </div>
+    <div class="hdr-badges">
+      <span class="hdr-pill showcase">GitHub Pages Showcase</span>
+      <a class="hdr-pill" href="https://github.com/koushiksr/Quorum_test_mate" target="_blank" rel="noopener">Source Repo</a>
+    </div>
+  </header>
+
+  <div style="padding: 0 20px;">
+    <div class="notice">
+      <strong>Static Showcase Mode:</strong> GitHub Pages serves static HTML/JS only (it cannot run Python/FastAPI/Ollama on port 8000).
+      Below is a real snapshot exported from <code>.testmate/runlog.db</code>, live public GitHub framework auto-detection works right in your browser, and full LangGraph runs execute locally via <code>uv run testmate-ui --port 8000</code>.
+    </div>
+  </div>
+
+  <main class="layout">
+    <section>
+      <div class="card">
+        <h2>Product &amp; Live Framework Auto-Detect</h2>
+        <label for="product-select">Select Product</label>
+        <select id="product-select"></select>
+
+        <div id="custom-repo-box" class="hidden">
+          <label for="repo-url">Public GitHub Repo URL</label>
+          <div class="inline-row">
+            <input type="text" id="repo-url" placeholder="https://github.com/owner/repo" />
+            <button type="button" class="btn-primary" id="btn-detect">Detect</button>
+          </div>
+        </div>
+
+        <div class="context-card">
+          <div id="ctx-status" class="hint">Loading product context...</div>
+          <div id="ctx-body" class="hidden">
+            <div class="ctx-label">Detected Framework</div>
+            <div class="pills" id="ctx-frameworks"></div>
+            <div class="ctx-label">Testmate Stack &amp; Tags</div>
+            <div class="pills" id="ctx-tags"></div>
+            <div class="ctx-label">Independent Destination Test Repo</div>
+            <div class="hint"><a id="ctx-dest-link" href="#" target="_blank" rel="noopener"></a></div>
+            <div class="ctx-label">Latest Commit</div>
+            <div id="ctx-commit" style="font-size:12.5px;margin-top:3px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Independent Test Repos (PR Targets)</h2>
+        <div id="test-repos-list"></div>
+      </div>
+
+      <div class="card">
+        <h2>Run Full Backend Locally</h2>
+        <pre class="cmd">uv sync --frozen
+ollama serve   # optional for live local LLM
+uv run testmate-ui --host 127.0.0.1 --port 8000 --allow-unsigned</pre>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2>Snapshot Runs (from SQLite RunLog)</h2>
+        <div class="pills" id="tag-filters" style="margin-bottom:10px;"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>Run ID</th><th>Product / Tags</th><th>Status</th><th>Test Repo</th><th>Ref</th><th>Duration</th></tr>
+            </thead>
+            <tbody id="runs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card hidden" id="detail-card">
+        <h2>
+          <span>Run Detail: <code id="detail-run-id"></code></span>
+          <span id="detail-status-badge" class="badge"></span>
+        </h2>
+        <div id="detail-meta" class="hint" style="margin-bottom:10px;"></div>
+        <div class="pills" id="detail-tags" style="margin-bottom:12px;"></div>
+        <h3 style="font-size:13.5px;margin:8px 0;">LangGraph Step Timeline</h3>
+        <div id="steps-container"></div>
+        <div id="trace-section" class="hidden" style="margin-top:14px;">
+          <h3 style="font-size:13.5px;margin:0 0 6px;">ReAct Read-Only Tool Trace</h3>
+          <div class="trace-box" id="trace-box"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let snapshot = null;
+    let activeTag = "";
+    let selectedRunId = null;
+
+    const el = (id) => document.getElementById(id);
+    function makeEl(tag, attrs = {}, text = "") {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        if (k === "class") node.className = v;
+        else node.setAttribute(k, v);
+      }
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function badgeClass(status) {
+      const s = (status || "").toLowerCase();
+      if (s === "passed") return "badge b-passed";
+      if (s === "failed") return "badge b-failed";
+      if (s === "skipped") return "badge b-skipped";
+      return "badge b-running";
+    }
+
+    function parseGitHubSlug(url) {
+      const m = (url || "").trim().match(/^(?:https?:\/\/github\.com\/)?([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?\/?$/);
+      return m ? m[1] : null;
+    }
+
+    async function detectGitHubRepo(url) {
+      const slug = parseGitHubSlug(url);
+      if (!slug) return null;
+      const base = `https://api.github.com/repos/${slug}`;
+      const [cRes, fRes] = await Promise.all([
+        fetch(`${base}/commits?per_page=1`),
+        fetch(`${base}/contents`),
+      ]);
+      const commits = cRes.ok ? await cRes.json() : [];
+      const files = fRes.ok ? await fRes.json() : [];
+      const names = Array.isArray(files) ? files.map((f) => String(f.name || "").toLowerCase()) : [];
+      const frameworks = [];
+      let dest = "https://github.com/koushiksr/testmate-tests-api";
+      let stack = ["pytest", "requests"];
+      if (names.some((n) => n.startsWith("next.config"))) {
+        frameworks.push("Next.js");
+        dest = "https://github.com/koushiksr/testmate-tests-web-selenium";
+        stack = ["pytest", "selenium", "requests"];
+      }
+      if (names.some((n) => n.startsWith("capacitor.config"))) frameworks.push("Capacitor");
+      if (names.includes("tsconfig.json")) frameworks.push("TypeScript");
+      if (names.some((n) => n.endsWith(".sln") || n.endsWith(".csproj"))) {
+        frameworks.push("Windows Desktop (.NET)");
+        dest = "https://github.com/koushiksr/testmate-tests-windows-desktop";
+        stack = ["pytest", "pywinauto"];
+      }
+      if (names.includes("pyproject.toml") || names.includes("requirements.txt")) frameworks.push("Python");
+      if (!frameworks.length) frameworks.push("Custom / Unknown");
+      const head = Array.isArray(commits) && commits[0] ? commits[0] : null;
+      return {
+        frameworks,
+        tags: [`product:${slug.split("/")[1].toLowerCase()}`, ...stack.map((s) => `stack:${s}`)],
+        dest,
+        commit: head ? `${head.sha.slice(0, 7)} · ${head.commit.author.name} — ${head.commit.message.split("\n")[0]}` : "No commit info returned",
+      };
+    }
+
+    async function renderProductContext() {
+      const id = el("product-select").value;
+      const isCustom = id === "__custom__";
+      el("custom-repo-box").classList.toggle("hidden", !isCustom);
+      if (isCustom) {
+        const url = el("repo-url").value.trim();
+        if (!url) {
+          el("ctx-body").classList.add("hidden");
+          el("ctx-status").classList.remove("hidden");
+          el("ctx-status").textContent = "Enter any public GitHub URL and click Detect.";
+          return;
+        }
+        el("ctx-status").classList.remove("hidden");
+        el("ctx-status").textContent = "Querying public GitHub API...";
+        el("ctx-body").classList.add("hidden");
+        try {
+          const info = await detectGitHubRepo(url);
+          if (!info) {
+            el("ctx-status").textContent = "Enter a valid GitHub repo URL (https://github.com/owner/repo).";
+            return;
+          }
+          showContext(info);
+        } catch (err) {
+          el("ctx-status").textContent = "GitHub API lookup failed (rate limit or offline).";
+        }
+        return;
+      }
+
+      const p = snapshot.products.find((x) => x.product_id === id);
+      if (!p) return;
+      if (p.repo_url) {
+        el("ctx-status").textContent = "Fetching live metadata from GitHub...";
+        el("ctx-status").classList.remove("hidden");
+        el("ctx-body").classList.add("hidden");
+        try {
+          const info = await detectGitHubRepo(p.repo_url);
+          if (info) {
+            info.dest = p.tests_repo_url;
+            info.tags = p.tags;
+            showContext(info);
+            return;
+          }
+        } catch (_) {}
+      }
+      showContext({
+        frameworks: [p.product_type],
+        tags: p.tags,
+        dest: p.tests_repo_url,
+        commit: p.repo_ref || "Profile defaults",
+      });
+    }
+
+    function showContext(info) {
+      el("ctx-status").classList.add("hidden");
+      el("ctx-body").classList.remove("hidden");
+      const fw = el("ctx-frameworks");
+      fw.innerHTML = "";
+      for (const f of info.frameworks) fw.appendChild(makeEl("span", { class: "pill" }, f));
+      const tg = el("ctx-tags");
+      tg.innerHTML = "";
+      for (const t of info.tags) tg.appendChild(makeEl("span", { class: "pill stack" }, t));
+      const link = el("ctx-dest-link");
+      link.href = info.dest;
+      link.textContent = info.dest.replace("https://github.com/", "");
+      el("ctx-commit").textContent = info.commit;
+    }
+
+    function renderFilters() {
+      const tags = new Set();
+      for (const r of snapshot.runs) for (const t of (r.tags || [])) tags.add(t);
+      const box = el("tag-filters");
+      box.innerHTML = "";
+      const addChip = (label, val) => {
+        const b = makeEl("button", { type: "button", class: "pill" + (activeTag === val ? " stack" : "") }, label);
+        b.addEventListener("click", () => {
+          activeTag = val;
+          renderFilters();
+          renderRuns();
+        });
+        box.appendChild(b);
+      };
+      addChip("All", "");
+      for (const t of Array.from(tags).sort()) addChip(t, t);
+    }
+
+    function renderRuns() {
+      const tbody = el("runs-tbody");
+      tbody.innerHTML = "";
+      const rows = snapshot.runs.filter((r) => !activeTag || (r.tags || []).includes(activeTag));
+      for (const r of rows) {
+        const tr = makeEl("tr", { class: "run-row" + (r.run_id === selectedRunId ? " selected" : "") });
+        tr.addEventListener("click", () => {
+          selectedRunId = r.run_id;
+          renderRuns();
+          renderDetail(r);
+        });
+        tr.appendChild(makeEl("td", {}, r.run_id));
+        const tagTd = makeEl("td");
+        tagTd.appendChild(makeEl("div", {}, r.product_id || r.trigger || "-"));
+        if (r.tags && r.tags.length) {
+          const pills = makeEl("div", { class: "pills" });
+          for (const t of r.tags) pills.appendChild(makeEl("span", { class: "pill stack", style: "font-size:10.5px;padding:1px 6px;" }, t));
+          tagTd.appendChild(pills);
+        }
+        tr.appendChild(tagTd);
+        const stTd = makeEl("td");
+        stTd.appendChild(makeEl("span", { class: badgeClass(r.status) }, r.status));
+        tr.appendChild(stTd);
+        tr.appendChild(makeEl("td", {}, r.tests_repo ? r.tests_repo.split("/").pop() : "-"));
+        tr.appendChild(makeEl("td", {}, r.repo_ref || "-"));
+        tr.appendChild(makeEl("td", {}, `${Number(r.duration_ms || 0).toFixed(0)} ms`));
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderDetail(r) {
+      el("detail-card").classList.remove("hidden");
+      el("detail-run-id").textContent = r.run_id;
+      const badge = el("detail-status-badge");
+      badge.className = badgeClass(r.status);
+      badge.textContent = r.status;
+      el("detail-meta").textContent = `Ref: ${r.repo_ref} · Duration: ${r.duration_ms} ms · Trigger: ${r.trigger}`;
+      const dt = el("detail-tags");
+      dt.innerHTML = "";
+      for (const t of (r.tags || [])) dt.appendChild(makeEl("span", { class: "pill stack" }, t));
+      const sc = el("steps-container");
+      sc.innerHTML = "";
+      for (const s of (r.steps || [])) {
+        const box = makeEl("div", { class: "step-item" });
+        const head = makeEl("div", { class: "step-head" });
+        head.appendChild(makeEl("strong", {}, `${s.step_order}. ${s.step_name}`));
+        head.appendChild(makeEl("span", { class: badgeClass(s.status) }, s.status));
+        box.appendChild(head);
+        box.appendChild(makeEl("div", { class: "step-meta" }, `model=${s.model_used} · tokens=${s.input_tokens + s.output_tokens} ($${Number(s.token_cost).toFixed(4)}) · ${s.duration_ms} ms`));
+        if (s.handoff_note) box.appendChild(makeEl("div", { class: "step-meta" }, `note: ${s.handoff_note}`));
+        if (s.error) box.appendChild(makeEl("div", { class: "step-err" }, s.error));
+        sc.appendChild(box);
+      }
+      const tr = r.tool_trace || [];
+      el("trace-section").classList.toggle("hidden", tr.length === 0);
+      const tb = el("trace-box");
+      tb.innerHTML = "";
+      for (const item of tr) {
+        tb.appendChild(makeEl("div", { class: "trace-line" }, `[${item.agent}] ${item.tool}(${item.input}) => ${item.preview}`));
+      }
+    }
+
+    (async () => {
+      const res = await fetch("./data.json");
+      snapshot = await res.json();
+
+      const sel = el("product-select");
+      for (const p of snapshot.products) {
+        sel.appendChild(makeEl("option", { value: p.product_id }, p.display_name));
+      }
+      sel.appendChild(makeEl("option", { value: "__custom__" }, "+ Connect any public GitHub URL..."));
+      sel.addEventListener("change", renderProductContext);
+      el("btn-detect").addEventListener("click", renderProductContext);
+
+      const repoList = el("test-repos-list");
+      for (const repo of snapshot.test_repos) {
+        const div = makeEl("div", { class: "repo-item" });
+        div.appendChild(makeEl("a", { href: repo.url, target: "_blank", rel: "noopener" }, repo.name));
+        div.appendChild(makeEl("div", { class: "hint" }, `${repo.stack} — ${repo.scope}`));
+        repoList.appendChild(div);
+      }
+
+      renderFilters();
+      renderRuns();
+      if (snapshot.runs.length) {
+        selectedRunId = snapshot.runs[0].run_id;
+        renderRuns();
+        renderDetail(snapshot.runs[0]);
+      }
+      await renderProductContext();
+    })();
+  </script>
+</body>
+</html>

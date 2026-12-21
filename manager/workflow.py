@@ -26,6 +26,7 @@ from manager.agent_steps import (
     live_write_tests,
 )
 from manager.notes import load_notes
+from manager.products import merge_product_notes
 from manager.retry import RetryPolicy
 from manager.runner import StepRunner
 from manager.steps import (
@@ -36,6 +37,7 @@ from manager.steps import (
     placeholder_write_report,
     placeholder_write_tests,
 )
+from manager.test_repo_router import build_run_tags, resolve_tests_repo
 from manager.tracing import build_langgraph_run_config, get_tracing_config
 from models.contracts import (
     FailureAnalystInput,
@@ -171,10 +173,17 @@ def _placeholder_specs() -> tuple[StepSpec, ...]:
 
 def _live_specs(runtime: AgentRuntime) -> tuple[StepSpec, ...]:
     def _load_notes_map(state: WorkflowState) -> dict[str, str]:
+        notes_paths = state["request"].get("notes_paths") or None
+        if runtime.product is not None and not notes_paths:
+            return merge_product_notes(runtime.product, shared_notes_dir=runtime.notes_dir)
         notes_map, _ = load_notes(
             notes_dir=runtime.notes_dir,
-            notes_paths=state["request"].get("notes_paths") or None,
+            notes_paths=notes_paths,
         )
+        if runtime.product is not None:
+            merged = merge_product_notes(runtime.product, shared_notes_dir=runtime.notes_dir)
+            merged.update(notes_map)
+            return merged
         return notes_map
 
     def _writer_input(state: WorkflowState) -> dict[str, Any]:
@@ -382,6 +391,7 @@ def run_workflow(
     stop_after: str | None = None,
     approval_callback: Callable[[WorkflowState], bool] | None = None,
     on_step: Callable[[StepRecord], None] | None = None,
+    run_id: str | None = None,
 ) -> PipelineResult:
     """Create a run ID, invoke the unified LangGraph workflow, and save full run logs."""
     if fault is not None and fault.step_name not in PIPELINE_STEPS:
@@ -393,14 +403,17 @@ def run_workflow(
     policy = retry_policy or RetryPolicy()
     run_store = store or SqliteRunLogStore()
     active_runtime = runtime or AgentRuntime()
+    if active_runtime.store is None:
+        active_runtime.store = run_store
+    effective_run_id = run_id or generate_run_id()
     if mode == "live" and active_runtime.generated_dir is None:
-        run_id = generate_run_id()
-        active_runtime.generated_dir = Path(".testmate/generated") / run_id
-    else:
-        run_id = generate_run_id()
+        active_runtime.generated_dir = Path(".testmate/generated") / effective_run_id
+    run_id = effective_run_id
 
     started_at = datetime.now(UTC)
     t0 = time.perf_counter()
+    _, tests_repo_name = resolve_tests_repo(active_runtime.product)
+    run_tags = build_run_tags(active_runtime.product)
 
     run_store.create_run(
         RunRecord(
@@ -408,6 +421,9 @@ def run_workflow(
             status=RunStatus.RUNNING,
             trigger=request.trigger,
             repo_ref=request.repo_ref,
+            product_id=active_runtime.product.product_id if active_runtime.product else "",
+            tags=run_tags,
+            tests_repo=tests_repo_name if active_runtime.product else "",
             started_at=started_at,
         )
     )
@@ -466,6 +482,7 @@ def run_workflow(
         duration_ms=total_ms,
         error=error,
     )
+    active_runtime.save_tool_trace(run_id)
 
     report_out = final_state["step_outputs"].get("write_report")
     report_path = active_runtime.report_path or (

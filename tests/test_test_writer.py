@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from llm.base import LLMRequest, LLMResponse
+from llm.base import LLMRequest, LLMResponse, LLMToolTurn
 from manager.agent_steps import AgentRuntime
 from manager.notes import load_notes
 from manager.workflow import run_workflow
@@ -34,6 +34,16 @@ class _SeqLLM:
             output_tokens=100,
             token_cost=0.001,
         )
+
+    def generate_with_tools(
+        self,
+        *,
+        messages: list[dict[str, object]],
+        tools: list[dict[str, object]],
+        temperature: float = 0.0,
+    ) -> LLMToolTurn:
+        del messages, tools, temperature
+        raise NotImplementedError("Single-shot test double does not support tools.")
 
 
 def _writer_json(
@@ -130,11 +140,8 @@ def _analyst_json() -> str:
 def _report_json() -> str:
     return json.dumps(
         {
-            "html_report": (
-                "<html><body><h1>Testmate Build #101</h1><p>All green.</p></body></html>"
-            ),
             "report_summary": "Build #101 passed with 0 failures.",
-            "drilldown_json": {"build_number": 101, "groups": []},
+            "recommended_actions": ["No action needed."],
             "handoff": {
                 "from_step": "write_report",
                 "what_was_done": [
@@ -190,6 +197,7 @@ def test_live_langgraph_fix_loop_recovers_and_runs_all_four_specialists(tmp_path
         generated_dir=tmp_path / "gen",
         reports_dir=tmp_path / "reports",
         notes_dir=Path("notes"),
+        agent_strategy="single_shot",
     )
 
     result = run_workflow(
@@ -240,6 +248,7 @@ def test_live_workflow_stops_after_max_two_fix_loops(tmp_path: Path) -> None:
         cheap_client=_SeqLLM([], model_used="fake-cheap"),
         generated_dir=tmp_path / "gen",
         reports_dir=tmp_path / "reports",
+        agent_strategy="single_shot",
     )
 
     result = run_workflow(
@@ -279,6 +288,7 @@ def test_live_workflow_rejects_bad_schema_and_playwright(tmp_path: Path) -> None
         runtime=AgentRuntime(
             strong_client=_SeqLLM(["not valid json"]),
             generated_dir=tmp_path / "a",
+            agent_strategy="single_shot",
         ),
         stop_after="write_tests",
     )
@@ -294,6 +304,7 @@ def test_live_workflow_rejects_bad_schema_and_playwright(tmp_path: Path) -> None
                 [_writer_json(content="from playwright.sync_api import sync_playwright\n")]
             ),
             generated_dir=tmp_path / "b",
+            agent_strategy="single_shot",
         ),
         stop_after="write_tests",
     )

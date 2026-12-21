@@ -1,0 +1,8 @@
+[
+  {
+    "agent": "review_tests",
+    "tool": "system:fallback",
+    "input": "react->single_shot (schema_refinement)",
+    "preview": "openai/qwen2.5:3b request failed: Server disconnected without sending a response."
+  }
+]
